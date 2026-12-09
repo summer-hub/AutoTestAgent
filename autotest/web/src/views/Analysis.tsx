@@ -320,12 +320,12 @@ export default function AnalysisPage() {
       {prModal && (
         <div className="s-overlay show">
           <div className="s-mask" onClick={() => setPrModal(null)} />
-          <div style={{ position: 'relative', zIndex: 1, width: 640, maxWidth: 'calc(100vw - 40px)', maxHeight: 'calc(100vh - 40px)', background: 'var(--panel)', border: '1px solid var(--border2)', borderRadius: 16, boxShadow: '0 24px 80px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <div style={{ position: 'relative', zIndex: 1, width: 640, maxWidth: 'calc(100vw - 40px)', maxHeight: 'calc(100vh - 40px)', background: 'var(--panel)', border: '1px solid var(--border2)', borderRadius: 2, boxShadow: '0 24px 80px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
               <span style={{ fontSize: 15, fontWeight: 600 }}>{prModal === 'pr' ? '选择要分析的 PR' : '选择 PR 做用例更新分析'}</span>
               <span className="muted" style={{ fontSize: 12 }}>可点击下方 PR，或输入 #编号</span>
               <div style={{ flex: 1 }} />
-              <button className="s-header x" onClick={() => setPrModal(null)} style={{ width: 28, height: 28, borderRadius: 28, border: 'none', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontSize: 14 }}>✕</button>
+              <button className="s-header x" onClick={() => setPrModal(null)} style={{ width: 28, height: 28, borderRadius: 2, border: 'none', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontSize: 14 }}>✕</button>
             </div>
             <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto' }}>
               <div style={{ display: 'flex', gap: 8 }}>
@@ -339,7 +339,7 @@ export default function AnalysisPage() {
                 {prList.map((p) => (
                   <div key={p.number}
                     onClick={() => setPrSel((prev) => (prev.includes(p.number) ? prev.filter((n) => n !== p.number) : [...prev, p.number]))}
-                    style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', cursor: 'pointer', background: prSel.includes(p.number) ? 'var(--accent-dim)' : 'transparent' }}>
+                    style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 10px', borderRadius: 2, border: '1px solid var(--border)', cursor: 'pointer', background: prSel.includes(p.number) ? 'var(--accent-dim)' : 'transparent' }}>
                     <span style={{ width: 16, textAlign: 'center', fontSize: 12, color: prSel.includes(p.number) ? 'var(--accent2)' : 'var(--text3)' }}>{prSel.includes(p.number) ? '✓' : ''}</span>
                     <span className="mono" style={{ color: 'var(--accent2)', fontSize: 12 }}>#{p.number}</span>
                     <span style={{ flex: 1, fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</span>
@@ -355,7 +355,7 @@ export default function AnalysisPage() {
       {running && (
         <div className="s-overlay show">
           <div className="s-mask" />
-          <div style={{ position: 'relative', zIndex: 1, width: 380, background: 'var(--panel)', border: '1px solid var(--border2)', borderRadius: 16, padding: '26px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, boxShadow: '0 24px 80px rgba(0,0,0,.55)' }}>
+          <div style={{ position: 'relative', zIndex: 1, width: 380, background: 'var(--panel)', border: '1px solid var(--border2)', borderRadius: 2, padding: '26px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, boxShadow: '0 24px 80px rgba(0,0,0,.55)' }}>
             <div className="ana-spinner" />
             <div style={{ fontSize: 13.5, fontWeight: 600 }}>正在分析中…</div>
             <div className="muted" style={{ fontSize: 12.5, minHeight: 18, textAlign: 'center' }}>{stage}</div>
@@ -368,13 +368,13 @@ export default function AnalysisPage() {
       {detail && (
         <div className="s-overlay show">
           <div className="s-mask" onClick={() => setDetail(null)} />
-          <div style={{ position: 'relative', zIndex: 1, width: 720, maxWidth: 'calc(100vw - 40px)', maxHeight: 'calc(100vh - 40px)', background: 'var(--panel)', border: '1px solid var(--border2)', borderRadius: 16, boxShadow: '0 24px 80px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <div style={{ position: 'relative', zIndex: 1, width: 720, maxWidth: 'calc(100vw - 40px)', maxHeight: 'calc(100vh - 40px)', background: 'var(--panel)', border: '1px solid var(--border2)', borderRadius: 2, boxShadow: '0 24px 80px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
               <span style={{ fontSize: 15, fontWeight: 600 }}>{detail.title}</span>
               <span className="tag plain">{detail.createdAt}</span>
               <div style={{ flex: 1 }} />
               <button className="btn sm" style={{ color: 'var(--red)' }} onClick={() => { void removeAnalysis(detail); setDetail(null); }}>删除</button>
-              <button className="s-header x" onClick={() => setDetail(null)} style={{ width: 28, height: 28, borderRadius: 28, border: 'none', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontSize: 14 }}>✕</button>
+              <button className="s-header x" onClick={() => setDetail(null)} style={{ width: 28, height: 28, borderRadius: 2, border: 'none', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontSize: 14 }}>✕</button>
             </div>
             <div style={{ padding: '16px 18px', overflowY: 'auto' }}>
               {renderDetail(detail)}

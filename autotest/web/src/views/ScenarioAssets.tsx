@@ -464,7 +464,7 @@ export default function ScenarioAssetsView() {
                       style={{
                         border: `1px solid ${form.kind === k ? 'var(--accent)' : 'var(--border2)'}`,
                         background: form.kind === k ? 'var(--accent-dim)' : 'transparent',
-                        borderRadius: 9,
+                        borderRadius: 2,
                         padding: '9px 10px',
                         cursor: 'pointer',
                       }}

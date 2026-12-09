@@ -381,7 +381,7 @@ export default function KnowledgePage() {
                   whiteSpace: 'pre-wrap',
                   background: 'var(--panel3)',
                   padding: 10,
-                  borderRadius: 8,
+                  borderRadius: 2,
                 }}
               >
                 {detail.body}

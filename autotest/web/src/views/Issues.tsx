@@ -316,7 +316,7 @@ export default function IssuePage({ fixedLibraryId }: { fixedLibraryId?: number 
                     {selected.rootCause.needsDemoPatch && <span className="tag amber">需改 demo 验证</span>}
                   </div>
                   {isLegacyRuleCause(selected) && (
-                    <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 6, background: 'var(--red-dim)', color: 'var(--red, #e5534b)', fontSize: 12, lineHeight: 1.7 }}>
+                    <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 2, background: 'var(--red-dim)', color: 'var(--red, #e5534b)', fontSize: 12, lineHeight: 1.7 }}>
                       这是<b>改造前的降级产物</b>：当时 LLM 不可用，系统只把上下文里的线索罗列了一遍，
                       <b>没有做任何根因推断</b>——下面这段文字不是结论，下面的证据列表也只是线索清单，
                       照着它改代码等于照着猜的东西改。请点右上角「重新分析」用真实模型重跑。
@@ -341,7 +341,7 @@ export default function IssuePage({ fixedLibraryId }: { fixedLibraryId?: number 
                   )}
 
                   {/* B3 归因修正（设计 §10.7）：归因是主结论，人工修正必须留理由 */}
-                  <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 6, background: 'var(--bg2)', fontSize: 12 }}>
+                  <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 2, background: 'var(--bg2)', fontSize: 12 }}>
                     <b style={{ fontSize: 12 }}>归因修正</b>
                     <span className="muted" style={{ fontSize: 11 }}> 当前：{ATTRIBUTION_LABEL[selected.attribution] ?? selected.attribution} · 修正留理由，历史可回查</span>
                     {selected.attributionReason && (

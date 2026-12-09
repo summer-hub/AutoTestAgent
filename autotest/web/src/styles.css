@@ -43,12 +43,16 @@
   --tk-focus-ring: rgba(244, 244, 242, .22);
   --shadow-card: none;
 
-  /* 状态色：低饱和，只在需要被识别时出现 */
+  /* 状态色：低饱和，只在需要被识别时出现（成功 / 失败 / 警告三态，别的一律灰阶） */
   --green: #74a888;   --green-dim: rgba(116, 168, 136, .12);
   --red: #cf7a6c;     --red-dim: rgba(207, 122, 108, .12);
   --amber: #c3a06a;   --amber-dim: rgba(195, 160, 106, .12);
-  --purple: #a297c4;  --purple-dim: rgba(162, 151, 196, .12);
-  --cyan: #7fa4b4;    --cyan-dim: rgba(127, 164, 180, .12);
+  /* 装饰色收成墨色梯度：视图里 --purple/--cyan/--blue 还有 80+ 处引用，
+     直接换值而不是删令牌 —— 不改视图代码，界面就回到单色，颜色只留给三态。 */
+  --purple: color-mix(in srgb, var(--tk-ink) 64%, var(--tk-bg));
+  --purple-dim: var(--tk-hover);
+  --cyan: color-mix(in srgb, var(--tk-ink) 74%, var(--tk-bg));
+  --cyan-dim: var(--tk-hover);
   /* 旧版视图内联样式里出现过 var(--blue)，保留别名避免静默变透明 */
   --blue: var(--cyan); --blue-dim: var(--cyan-dim);
 
@@ -63,7 +67,8 @@
   --text: var(--tk-ink);
   --text2: var(--tk-ink-2);
   --text3: var(--tk-ink-3);
-  --radius: 14px;
+  /* 几何：toolknit 的窗口圆角是 0，控件只留 2px 倒角，靠发丝线分块而不是圆角 */
+  --radius: 2px;
 
   /* 主题色（默认跟随宿主；独立运行时落到墨色） */
   --accent: var(--dsw-alias-button-primary-fill, #f4f4f2);
@@ -469,7 +474,6 @@ h1, h2, h3 { font-family: var(--display); }
   border: 1px solid var(--tk-hairline);
   border-radius: var(--radius);
   background-color: var(--tk-surface);
-  background-image: var(--tk-card-sheen);
   box-shadow: var(--shadow-card, none);
   color: var(--tk-ink);
 }
@@ -499,7 +503,7 @@ h1, h2, h3 { font-family: var(--display); }
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   height: 30px; padding: 0 13px;
   border: 1px solid var(--tk-hairline-strong);
-  border-radius: 8px;
+  border-radius: 2px;
   background: transparent;
   color: var(--tk-ink);
   font-family: inherit; font-size: 12px; font-weight: 500;
@@ -515,7 +519,7 @@ h1, h2, h3 { font-family: var(--display); }
 .btn.ghost:hover { border-color: var(--tk-hairline); color: var(--tk-ink); background: transparent; }
 .btn.danger { border-color: var(--red-dim); background: transparent; color: var(--red); }
 .btn.danger:hover { background: var(--red-dim); border-color: var(--red); color: var(--red); }
-.btn.sm { height: 26px; padding: 0 10px; font-size: 11.5px; border-radius: 6px; }
+.btn.sm { height: 26px; padding: 0 10px; font-size: 11.5px; border-radius: 2px; }
 .btn.icon { width: 30px; padding: 0; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 .btn:disabled:hover { background: transparent; border-color: var(--tk-hairline-strong); color: var(--tk-ink); }
@@ -524,7 +528,7 @@ h1, h2, h3 { font-family: var(--display); }
   height: 32px;
   padding: 0 11px;
   border: 1px solid var(--tk-hairline-strong);
-  border-radius: 8px;
+  border-radius: 2px;
   background: var(--tk-surface-2);
   color: var(--tk-ink);
   font-family: inherit; font-size: 12.5px;
@@ -548,23 +552,22 @@ textarea.input { height: auto; padding: 9px 11px; line-height: 1.6; }
 .progress, .bar { height: 4px; border-radius: 999px; background: var(--tk-control); overflow: hidden; }
 .progress > i, .bar > div { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
 
+/* 标签：方角 + 等宽大写；只有成功/失败/警告带色，且只染文字与描边、不铺色底 */
 .tag {
   display: inline-flex; align-items: center; gap: 4px;
-  height: 20px; padding: 0 8px;
+  height: 19px; padding: 0 7px;
   border: 1px solid var(--tk-hairline-strong);
-  border-radius: 999px;
+  border-radius: 2px;
   background: transparent;
   color: var(--tk-ink-2);
-  font-size: 10.5px; letter-spacing: .02em;
+  font-family: var(--mono); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase;
   white-space: nowrap;
   vertical-align: middle;
 }
-.tag.blue { color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 34%, transparent); background: var(--cyan-dim); }
-.tag.green { color: var(--green); border-color: color-mix(in srgb, var(--green) 34%, transparent); background: var(--green-dim); }
-.tag.red { color: var(--red); border-color: color-mix(in srgb, var(--red) 34%, transparent); background: var(--red-dim); }
-.tag.amber { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 34%, transparent); background: var(--amber-dim); }
-.tag.purple { color: var(--purple); border-color: color-mix(in srgb, var(--purple) 34%, transparent); background: var(--purple-dim); }
-.tag.cyan { color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 34%, transparent); background: var(--cyan-dim); }
+.tag.blue, .tag.purple, .tag.cyan { color: var(--tk-ink-3); border-color: var(--tk-hairline-strong); background: transparent; }
+.tag.green { color: var(--green); border-color: color-mix(in srgb, var(--green) 34%, transparent); background: transparent; }
+.tag.red { color: var(--red); border-color: color-mix(in srgb, var(--red) 34%, transparent); background: transparent; }
+.tag.amber { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 34%, transparent); background: transparent; }
 .tag.gray { color: var(--tk-ink-3); border-color: var(--tk-hairline); background: transparent; }
 .tag.plain { border-color: var(--tk-hairline-strong); color: var(--tk-ink-2); background: transparent; }
 .tag.outline { border-style: dashed; border-color: var(--tk-hairline-strong); color: var(--tk-ink-3); background: transparent; }
@@ -575,7 +578,7 @@ textarea.input { height: auto; padding: 9px 11px; line-height: 1.6; }
   margin-bottom: 14px;
   border: 1px solid transparent;
   border-left-width: 2px;
-  border-radius: 6px;
+  border-radius: 2px;
   font-size: 12px; line-height: 1.6;
 }
 .error { border-color: var(--red-dim); border-left-color: var(--red); background: var(--red-dim); color: var(--red); }
@@ -810,12 +813,14 @@ tr:last-child td { border-bottom: none; }
 }
 .ws-list { width: 268px; min-width: 268px; display: flex; flex-direction: column; border-right: 1px solid var(--tk-hairline); background: var(--tk-bg-raised); }
 .ws-list-h { flex: none; padding: 12px 12px 10px; border-bottom: 1px solid var(--tk-hairline); }
-.ws-list-body { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; }
-.ws-item { position: relative; padding: 8px 10px; margin-bottom: 1px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; transition: background .14s ease, border-color .14s ease; }
+.ws-list-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0; }
+/* 库列表：行式（一条一根发丝线 + 左侧 2px 选中条），不再用圆角块 */
+.ws-item { position: relative; padding: 9px 12px; margin-bottom: 0; border: none; border-left: 2px solid transparent; border-bottom: 1px solid var(--tk-hairline); border-radius: 0; cursor: pointer; transition: background .14s ease, border-color .14s ease; }
 .ws-item:hover { background: var(--tk-hover); }
-.ws-item.active { background: var(--tk-active); border-color: var(--tk-hairline-strong); }
-.ws-item.active::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--tk-ink); }
-.ws-item-name { display: block; font-size: 12px; font-weight: 500; color: var(--tk-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-item.active { background: var(--tk-active); border-left-color: var(--tk-ink); }
+.ws-item.active::before { display: none; }
+.ws-item-name { display: block; font-size: 12.5px; font-weight: 500; color: var(--tk-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-item.active .ws-item-name { font-weight: 600; }
 .ws-item-meta { display: block; margin-top: 2px; font-family: var(--mono); font-size: 9px; letter-spacing: .04em; color: var(--tk-ink-3); }
 .ws-main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--tk-surface); }
 .ws-head { flex: none; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; padding: 14px 18px 12px; border-bottom: 1px solid var(--tk-hairline); }
@@ -926,6 +931,82 @@ tr:last-child td { border-bottom: none; }
 .tk-link em { display: block; margin-top: 2px; font-style: normal; font-family: var(--mono); font-size: 8.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--tk-ink-3); }
 .tk-link .go { margin-left: auto; color: var(--tk-ink-3); }
 .tk-footnote { display: flex; justify-content: space-between; gap: 16px; margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--tk-hairline); font-family: var(--mono); font-size: 8.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--tk-ink-3); }
+
+/* ---- 14.1 列表页语言（任务 / 用例 / 库工作区共用） ----------------------------------
+   版式骨架只有三种：面板（发丝线框）、行（一条记录压在一根发丝线上）、状态（纯文字）。
+   任务、用例、库工作区三页都拼这三样，不再各写一套圆角卡片。 */
+.tk-panel { border: 1px solid var(--tk-hairline); border-radius: 2px; background: transparent; }
+.tk-panel + .tk-panel { margin-top: 16px; }
+.tk-panel-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--tk-hairline); }
+.tk-panel-head .label { font-family: var(--mono); font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--tk-ink-3); }
+.tk-panel-head .t { font-size: 12.5px; font-weight: 600; letter-spacing: -.01em; }
+.tk-panel-head .aside { margin-left: auto; font-family: var(--mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--tk-ink-3); }
+.tk-panel-body { padding: 14px; }
+
+.tk-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tk-toolbar .btn { font-family: var(--mono); font-size: 10px; letter-spacing: .06em; }
+.tk-toolbar .spacer { flex: 1; }
+
+/* 行式列表：编号 / 正文 / 右侧动作，一条一根发丝线；hover 只做轻微让位，不做位移卡片 */
+.tk-list { border-top: 1px solid var(--tk-hairline-strong); }
+.tk-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: start; gap: 14px;
+  padding: 13px 4px;
+  border-bottom: 1px solid var(--tk-hairline);
+  transition: background .14s ease, padding-left .14s ease;
+}
+.tk-row:hover { background: var(--tk-hover); padding-left: 10px; }
+.tk-row .no { padding-top: 2px; font-family: var(--mono); font-size: 9.5px; letter-spacing: .12em; color: var(--tk-ink-3); }
+.tk-row .body { min-width: 0; }
+.tk-row .body b { display: block; font-size: 13px; font-weight: 600; letter-spacing: -.01em; color: var(--tk-ink); }
+.tk-row .body .meta { margin-top: 3px; font-family: var(--mono); font-size: 9.5px; letter-spacing: .05em; color: var(--tk-ink-3); }
+.tk-row .body .note { margin-top: 5px; font-size: 11.5px; line-height: 1.7; color: var(--tk-ink-2); }
+.tk-row .side { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.tk-row.dense { padding: 9px 4px; }
+.tk-row.dense .body b { font-size: 12.5px; }
+
+/* 状态：纯文字 + 等宽大写；颜色只给 成功/失败/警告 三态，别的都是灰。
+   修饰名带 is- 前缀：全局 .ok/.error 是提示条的盒子样式，裸 .ok 会把状态撑成一块色底。 */
+.tk-status { font-family: var(--mono); font-size: 9px; letter-spacing: .16em; text-transform: uppercase; color: var(--tk-ink-3); white-space: nowrap; }
+.tk-status.is-ok { color: var(--green); }
+.tk-status.is-warn { color: var(--amber); }
+.tk-status.is-bad { color: var(--red); }
+.tk-status.is-mute { color: var(--tk-ink-3); }
+.tk-status::before { content: '·'; margin-right: 5px; opacity: .6; }
+.tk-status.live::before { content: '●'; font-size: 7px; vertical-align: 1px; margin-right: 5px; opacity: 1; }
+
+/* 表单：等宽大写小标签 + 方角控件，值与原语对齐成一条竖线 */
+.tk-fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.tk-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.tk-field > label { font-family: var(--mono); font-size: 9px; letter-spacing: .16em; text-transform: uppercase; color: var(--tk-ink-3); }
+.tk-field > .input, .tk-field > .select { width: 100%; }
+
+/* 分段切换：方角、发丝线分隔，选中项反色（与侧栏选中态同一套语言） */
+.tk-seg { display: inline-flex; border: 1px solid var(--tk-hairline-strong); border-radius: 2px; overflow: hidden; }
+.tk-seg button {
+  height: 27px; padding: 0 11px;
+  border: none; border-right: 1px solid var(--tk-hairline);
+  background: transparent; color: var(--tk-ink-3);
+  font-family: var(--mono); font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase;
+  cursor: pointer;
+  transition: background .14s ease, color .14s ease;
+}
+.tk-seg button:last-child { border-right: none; }
+.tk-seg button:hover { color: var(--tk-ink); background: var(--tk-hover); }
+.tk-seg button.on { background: var(--accent); color: var(--on-accent); }
+
+/* ---- 14.2 几何收敛 ---------------------------------------------------------------
+   ToolKnit 的窗口圆角是 0，控件只留 2px 倒角：几何靠发丝线分块，不靠圆角。
+   历史组件里散着 8/10/12/16/999 五种圆角，这里统一压到 2px。
+   圆形（开关、进度、状态点、头像、色板）是形状本身，保持不动。 */
+.nav-item, .set-trigger, .tb-action, .tb-index, .kpi .ic,
+.s-navCell, .s-header .x, .s-btn, .s-rowCard, .s-editor,
+.ws-item, .tk-link, .tk-link .ico, .ver-item .vc, .task-row, .step.active,
+.s-panel, .theme-pop, .theme-cluster, .theme-seg { border-radius: 2px; }
+.nav-item .badge, .tb-pill, .s-rowTag, .ws-subtab, .tk-hero-actions .btn { border-radius: 2px; }
+.theme-seg button { border-radius: 2px; }
 
 @media (max-width: 1180px) {
   .tk-hero-inner { grid-template-columns: minmax(0, 1fr) 240px; gap: 32px; }

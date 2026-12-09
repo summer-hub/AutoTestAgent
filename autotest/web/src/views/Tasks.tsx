@@ -34,13 +34,14 @@ const PRESETS: Array<{ type: TaskType; icon: IconName; title: string; desc: stri
   },
 ];
 
-const STATUS_TAG: Record<string, string> = {
-  pending: 'gray',
-  running: 'blue',
-  done: 'green',
-  failed: 'red',
-  cancelled: 'amber',
-  stopped: 'gray',
+/** 状态 → 纯文字标签：颜色只给 成功/失败/警告 三态，其余一律灰。 */
+const STATUS_META: Record<string, { cls: string; label: string }> = {
+  pending: { cls: 'is-mute', label: '排队' },
+  running: { cls: 'is-warn live', label: '运行中' },
+  done: { cls: 'is-ok', label: '已完成' },
+  failed: { cls: 'is-bad', label: '失败' },
+  cancelled: { cls: 'is-mute', label: '已取消' },
+  stopped: { cls: 'is-mute', label: '已停止' },
 };
 
 export default function TasksPage() {
@@ -225,214 +226,196 @@ export default function TasksPage() {
 
   return (
     <>
-      {' '}
-      <div className="page-title">
-        任务管理
-        <span
-          className="tb-pill"
-          style={{ marginLeft: 10, fontSize: 11, verticalAlign: 'middle' }}
-          title={wsOpen ? 'WebSocket 实时通道已连接：任务轨迹事件实时推送' : 'WebSocket 未连接：已自动回退为轮询模式'}
-        >
-          {' '}
-          <span className="dot" style={{ background: wsOpen ? '#34d399' : '#f59e0b' }} /> {wsOpen ? '实时' : '轮询'}
-        </span>{' '}
-      </div>{' '}
-      <div className="page-desc">给 AI 配置任务：支持自然语言对话输入，或通过预置卡片快速创建（真实调用大模型）</div>{' '}
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">任务管理</h1>
+          <div className="page-desc">给 AI 配置任务：支持自然语言对话输入，或通过预置卡片快速创建（真实调用大模型）</div>
+        </div>
+        <div className="page-head-actions">
+          <span
+            className={`tk-status ${wsOpen ? 'is-ok live' : 'is-warn live'}`}
+            title={
+              wsOpen ? 'WebSocket 实时通道已连接：任务轨迹事件实时推送' : 'WebSocket 未连接：已自动回退为轮询模式'
+            }
+          >
+            {wsOpen ? '实时通道' : '轮询回退'}
+          </span>
+        </div>
+      </div>
+
       {error && <div className="error">{error}</div>}
-      <div className="card" style={{ marginBottom: 14, padding: '14px 16px 12px' }}>
-        {' '}
-        <textarea
-          className="input"
-          style={{
-            width: '100%',
-            minHeight: 52,
-            resize: 'none',
-            background: 'transparent',
-            border: 'none',
-            outline: 'none',
-            fontSize: 13.5,
-            lineHeight: 1.6,
-          }}
-          placeholder="输入任务描述，例如：针对 lottie_turbo 的 ImageLoadCallback 页面设计边界场景用例…"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-        />{' '}
-        <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          {' '}
-          {PRESETS.map((p) => (
-            <button key={p.type} className="btn sm" title={p.desc} onClick={() => onPreset(p)}>
-              {' '}
-              <Icon name={p.icon} size={13} /> {p.title}
+
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">01 / New Task</span>
+          <span className="aside">真实调用大模型 · 失败不降级</span>
+        </div>
+        <div className="tk-panel-body">
+          <textarea
+            className="input"
+            placeholder="输入任务描述，例如：针对 lottie_turbo 的 ImageLoadCallback 页面设计边界场景用例…"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            style={{
+              width: '100%',
+              minHeight: 54,
+              resize: 'none',
+              border: 'none',
+              background: 'transparent',
+              outline: 'none',
+              padding: 0,
+              fontSize: 13.5,
+              lineHeight: 1.65,
+            }}
+          />
+          <div className="tk-toolbar" style={{ marginTop: 12 }}>
+            {PRESETS.map((p) => (
+              <button key={p.type} className="btn sm" title={p.desc} onClick={() => onPreset(p)}>
+                <Icon name={p.icon} size={13} /> {p.title}
+              </button>
+            ))}
+            <button
+              className="btn sm"
+              title="查看服务器工作区已拉取的仓库本地目录"
+              onClick={() => setRepoDialog({ mode: 'browse' })}
+            >
+              <Icon name="box" size={13} /> 仓库目录
             </button>
-          ))}
-          <button
-            className="btn sm"
-            title="查看服务器工作区已拉取的仓库本地目录"
-            onClick={() => setRepoDialog({ mode: 'browse' })}
-          >
-            {' '}
-            <Icon name="box" size={13} /> 仓库目录
-          </button>{' '}
-          <button
-            className="btn sm"
-            title="查看用例转自动化脚本的落盘目录"
-            onClick={() => setRepoDialog({ mode: 'browse', tab: 'scripts' })}
-          >
-            {' '}
-            <Icon name="terminal" size={13} /> 脚本目录
-          </button>{' '}
-          <div style={{ flex: 1 }} />{' '}
-          <button className="btn primary" onClick={() => submit('write_cases', '编写测试用例', input)}>
-            {' '}
-            发送 <Icon name="arrow-right" size={13} />{' '}
-          </button>{' '}
-        </div>{' '}
-      </div>{' '}
-      <div className="card">
-        {' '}
-        <div className="card-h">
-          {' '}
-          <span className="t">任务列表</span> <span className="sub">3 秒自动刷新 · AI 任务真实执行</span>{' '}
-        </div>{' '}
+            <button
+              className="btn sm"
+              title="查看用例转自动化脚本的落盘目录"
+              onClick={() => setRepoDialog({ mode: 'browse', tab: 'scripts' })}
+            >
+              <Icon name="terminal" size={13} /> 脚本目录
+            </button>
+            <div className="spacer" />
+            <button className="btn primary" onClick={() => submit('write_cases', '编写测试用例', input)}>
+              发送 <Icon name="arrow-right" size={13} />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">02 / Task Log</span>
+          <span className="t">任务列表</span>
+          <span className="aside">3 秒自动刷新 · {tasks.length} 条</span>
+        </div>
         {tasks.length === 0 ? (
           <div className="loading">暂无任务，使用上方输入框或预置卡片创建</div>
         ) : (
-          tasks.map((t) => (
-            <div
-              key={t.id}
-              className="task-row"
-              style={{
-                display: 'flex',
-                gap: 12,
-                padding: '11px 4px',
-                borderBottom: '1px solid var(--border)',
-                alignItems: 'flex-start',
-              }}
-            >
-              {' '}
-              <div
-                style={{
-                  width: 26,
-                  height: 26,
-                  borderRadius: 8,
-                  background: 'var(--accent-dim)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                  color: 'var(--text2)',
-                }}
-              >
-                {' '}
-                <Icon name={PRESETS.find((p) => p.type === t.type)?.icon ?? 'agents'} size={14} />{' '}
-              </div>{' '}
-              <div style={{ flex: 1, minWidth: 0 }}>
-                {' '}
-                <div style={{ fontSize: 13, fontWeight: 550 }}>
-                  {' '}
-                  {t.title}{' '}
-                  <span className="mono muted" style={{ fontSize: 11 }}>
-                    {t.taskNo}
-                  </span>{' '}
-                </div>{' '}
-                <div style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 3 }}>
-                  {' '}
-                  {t.createdAt} · {t.input || '（无补充描述）'}
-                </div>{' '}
-                {t.resultSummary && (
-                  <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 5, lineHeight: 1.6 }}>
-                    {t.resultSummary}
+          <div className="tk-list">
+            {tasks.map((t, i) => {
+              const meta = STATUS_META[t.status] ?? STATUS_META.stopped;
+              return (
+                <div className="tk-row" key={t.id}>
+                  <span className="no">{String(i + 1).padStart(2, '0')}</span>
+                  <div className="body">
+                    <b>
+                      {t.title}
+                      <span className="mono muted" style={{ marginLeft: 8, fontSize: 10.5, fontWeight: 400 }}>
+                        {t.taskNo}
+                      </span>
+                    </b>
+                    <div className="meta">
+                      {t.createdAt}
+                      {t.input ? ` · ${t.input}` : ' · （无补充描述）'}
+                    </div>
+                    {t.resultSummary && <div className="note">{t.resultSummary}</div>}
+                    {t.error && (
+                      <div className="note" style={{ color: 'var(--red)' }}>
+                        {t.error}
+                      </div>
+                    )}
+                    {t.status !== 'done' && (
+                      <div className="progress" style={{ height: 3, marginTop: 8 }}>
+                        <i
+                          style={{
+                            display: 'block',
+                            height: '100%',
+                            width: `${t.progress}%`,
+                            background: t.status === 'failed' ? 'var(--red)' : 'var(--tk-ink)',
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
-                )}
-                {t.error && (
-                  <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 5, lineHeight: 1.6 }}>✗ {t.error}</div>
-                )}
-                {t.status !== 'done' && (
-                  <div
-                    className="progress"
-                    style={{ height: 3, background: 'var(--tk-control)', borderRadius: 4, marginTop: 8, overflow: 'hidden' }}
-                  >
-                    {' '}
-                    <i
-                      style={{
-                        display: 'block',
-                        height: '100%',
-                        width: `${t.progress}%`,
-                        background: t.status === 'failed' ? 'var(--red)' : 'var(--tk-ink)',
-                        borderRadius: 4,
-                      }}
-                    />{' '}
+                  <div className="side">
+                    <span className={`tk-status ${meta.cls}`}>
+                      {meta.label}
+                      {t.status === 'running' ? ` ${t.progress}%` : ''}
+                    </span>
+                    {(t.type === 'pull_repo' || t.type === 'update_repo') && t.status === 'done' && t.libraryId && (
+                      <span
+                        className="link"
+                        style={{ fontSize: 11.5 }}
+                        onClick={() => setRepoDialog({ mode: 'browse', libId: t.libraryId ?? undefined })}
+                      >
+                        查看目录
+                      </span>
+                    )}
+                    {t.type === 'to_script' && t.status === 'done' && t.libraryId && (
+                      <span
+                        className="link"
+                        style={{ fontSize: 11.5 }}
+                        onClick={() =>
+                          setRepoDialog({ mode: 'browse', libId: t.libraryId ?? undefined, tab: 'scripts' })
+                        }
+                      >
+                        查看脚本
+                      </span>
+                    )}
+                    {t.type === 'explore_cases' && t.status === 'done' && t.libraryId && (
+                      <span
+                        className="link"
+                        style={{ fontSize: 11.5 }}
+                        onClick={() => void openOps(t.libraryId!, `${t.title} · 真机操作轨迹`)}
+                      >
+                        操作日志
+                      </span>
+                    )}
+                    {(t.trace?.length ?? 0) > 0 && (
+                      <span
+                        className="link"
+                        style={{ fontSize: 11.5 }}
+                        onClick={() => {
+                          setTraceTab('trace');
+                          setEventsData(null);
+                          setTraceView(t);
+                          void api
+                            .events(t.id)
+                            .then((r) => setEventsData(r.rows))
+                            .catch(() => setEventsData([]));
+                        }}
+                      >
+                        查看轨迹
+                      </span>
+                    )}
+                    {(t.status === 'failed' || t.status === 'cancelled') && (
+                      <button className="btn sm" onClick={() => retry(t.id)}>
+                        重试
+                      </button>
+                    )}
+                    {(t.status === 'pending' || t.status === 'running') && (
+                      <button className="btn sm" onClick={() => void cancel(t)}>
+                        取消
+                      </button>
+                    )}
+                    <span
+                      className="link"
+                      style={{ fontSize: 11.5, color: 'var(--red)' }}
+                      onClick={() => void removeTask(t)}
+                    >
+                      删除
+                    </span>
                   </div>
-                )}{' '}
-              </div>{' '}
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
-                {' '}
-                <span className={`tag ${STATUS_TAG[t.status] ?? 'gray'}`}>
-                  {t.status === 'running' ? `运行中 ${t.progress}%` : t.status}
-                </span>{' '}
-                {(t.type === 'pull_repo' || t.type === 'update_repo') && t.status === 'done' && t.libraryId && (
-                  <span
-                    className="link"
-                    style={{ fontSize: 12 }}
-                    onClick={() => setRepoDialog({ mode: 'browse', libId: t.libraryId ?? undefined })}
-                  >
-                    查看目录
-                  </span>
-                )}
-                {t.type === 'to_script' && t.status === 'done' && t.libraryId && (
-                  <span
-                    className="link"
-                    style={{ fontSize: 12 }}
-                    onClick={() => setRepoDialog({ mode: 'browse', libId: t.libraryId ?? undefined, tab: 'scripts' })}
-                  >
-                    查看脚本
-                  </span>
-                )}
-                {t.type === 'explore_cases' && t.status === 'done' && t.libraryId && (
-                  <span
-                    className="link"
-                    style={{ fontSize: 12 }}
-                    onClick={() => void openOps(t.libraryId!, `${t.title} · 真机操作轨迹`)}
-                  >
-                    {' '}
-                    操作日志
-                  </span>
-                )}
-                {(t.trace?.length ?? 0) > 0 && (
-                  <span
-                    className="link"
-                    style={{ fontSize: 12 }}
-                    onClick={() => {
-                      setTraceTab('trace');
-                      setEventsData(null);
-                      setTraceView(t);
-                      void api
-                        .events(t.id)
-                        .then((r) => setEventsData(r.rows))
-                        .catch(() => setEventsData([]));
-                    }}
-                  >
-                    查看轨迹
-                  </span>
-                )}
-                {(t.status === 'failed' || t.status === 'cancelled') && (
-                  <button className="btn sm" onClick={() => retry(t.id)}>
-                    重试
-                  </button>
-                )}
-                {(t.status === 'pending' || t.status === 'running') && (
-                  <button className="btn sm" onClick={() => void cancel(t)}>
-                    取消
-                  </button>
-                )}
-                <span className="link" style={{ fontSize: 12, color: 'var(--red)' }} onClick={() => void removeTask(t)}>
-                  删除
-                </span>{' '}
-              </div>{' '}
-            </div>
-          ))
+                </div>
+              );
+            })}
+          </div>
         )}
-      </div>{' '}
+      </section>
       {traceView && (
         <div className="s-overlay show">
           {' '}
@@ -446,7 +429,7 @@ export default function TasksPage() {
               maxHeight: 'calc(100vh - 40px)',
               background: 'var(--panel)',
               border: '1px solid var(--border2)',
-              borderRadius: 16,
+              borderRadius: 2,
               boxShadow: '0 24px 80px rgba(0,0,0,.55)',
               display: 'flex',
               flexDirection: 'column',
@@ -494,7 +477,7 @@ export default function TasksPage() {
                 style={{
                   width: 28,
                   height: 28,
-                  borderRadius: 28,
+                  borderRadius: 2,
                   border: 'none',
                   background: 'none',
                   color: 'var(--text2)',
@@ -563,7 +546,7 @@ export default function TasksPage() {
                             wordBreak: 'break-word',
                             background: 'var(--bg2)',
                             border: '1px solid var(--border)',
-                            borderRadius: 8,
+                            borderRadius: 2,
                             padding: '8px 10px',
                             maxHeight: 160,
                             overflowY: 'auto',
@@ -660,7 +643,7 @@ export default function TasksPage() {
                                 wordBreak: 'break-word',
                                 background: 'var(--bg2)',
                                 border: '1px solid var(--border)',
-                                borderRadius: 8,
+                                borderRadius: 2,
                                 padding: '7px 9px',
                                 maxHeight: 110,
                                 overflowY: 'auto',
@@ -695,7 +678,7 @@ export default function TasksPage() {
               maxWidth: 'calc(100vw - 40px)',
               background: 'var(--panel)',
               border: '1px solid var(--border2)',
-              borderRadius: 16,
+              borderRadius: 2,
               boxShadow: '0 24px 80px rgba(0,0,0,.55)',
               display: 'flex',
               flexDirection: 'column',
@@ -733,7 +716,7 @@ export default function TasksPage() {
                 style={{
                   width: 28,
                   height: 28,
-                  borderRadius: 28,
+                  borderRadius: 2,
                   border: 'none',
                   background: 'none',
                   color: 'var(--text2)',
@@ -823,7 +806,7 @@ export default function TasksPage() {
               maxHeight: 'calc(100vh - 40px)',
               background: 'var(--panel)',
               border: '1px solid var(--border2)',
-              borderRadius: 16,
+              borderRadius: 2,
               boxShadow: '0 24px 80px rgba(0,0,0,.55)',
               display: 'flex',
               flexDirection: 'column',
@@ -861,7 +844,7 @@ export default function TasksPage() {
                 style={{
                   width: 28,
                   height: 28,
-                  borderRadius: 28,
+                  borderRadius: 2,
                   border: 'none',
                   background: 'none',
                   color: 'var(--text2)',

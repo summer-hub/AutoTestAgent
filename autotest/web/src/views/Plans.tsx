@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Baseline, Library, Plan, TestCase } from 'shared';
 import { api } from '../api';
 import { Icon, type IconName } from '../components/Icon';
@@ -187,7 +187,7 @@ export default function PlansPage() {
             </div>
             {/* 实时进度条 */}
             {(p.status === 'running' || (typeof p.progress === 'number' && p.progress > 0 && p.progress < 100)) && (
-              <div style={{ marginTop: 10, padding: '8px 12px', background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 9 }}>
+              <div style={{ marginTop: 10, padding: '8px 12px', background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 2 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.8 }}>
                   <span className={`tag ${p.status === 'running' ? 'blue' : 'gray'}`}>{p.progress ?? 0}%</span>
                   <span className="muted" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -222,7 +222,7 @@ export default function PlansPage() {
                   {TYPE_OPTIONS.map((t) => (
                     <div
                       key={t.v}
-                      style={{ border: `1px solid ${form.type === t.v ? 'var(--accent)' : 'var(--border2)'}`, background: form.type === t.v ? 'var(--accent-dim)' : 'transparent', borderRadius: 9, padding: '10px 12px', cursor: 'pointer' }}
+                      style={{ border: `1px solid ${form.type === t.v ? 'var(--accent)' : 'var(--border2)'}`, background: form.type === t.v ? 'var(--accent-dim)' : 'transparent', borderRadius: 2, padding: '10px 12px', cursor: 'pointer' }}
                       onClick={() => setForm({ ...form, type: t.v })}
                     >
                       <div style={{ fontWeight: 600, fontSize: 12.3, display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -256,7 +256,7 @@ export default function PlansPage() {
                     {selCases.size > 0 && (
                       <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 140, overflowY: 'auto' }}>
                         {[...selCases.entries()].map(([id, c]) => (
-                          <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, border: '1px solid var(--border)', borderRadius: 7, padding: '4px 8px' }}>
+                          <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, border: '1px solid var(--border)', borderRadius: 2, padding: '4px 8px' }}>
                             <span className="muted" style={{ flexShrink: 0 }}>{c.libraryName}</span>
                             <span className="mono" style={{ color: 'var(--accent2)', flexShrink: 0 }}>{c.caseNo}</span>
                             <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
@@ -289,7 +289,7 @@ export default function PlansPage() {
                           background: form.baselineMode === m.v ? 'var(--accent-dim)' : 'transparent',
                           opacity: m.disabled ? 0.45 : 1,
                           cursor: m.disabled ? 'not-allowed' : 'pointer',
-                          borderRadius: 9, padding: '9px 11px',
+                          borderRadius: 2, padding: '9px 11px',
                         }}
                         onClick={() => { if (!m.disabled) setForm({ ...form, baselineMode: m.v, baselineId: 0 }); }}
                       >
@@ -379,7 +379,7 @@ export default function PlansPage() {
                       <div
                         key={c.id}
                         onClick={() => toggleCase(c, libName)}
-                        style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 8, border: `1px solid ${checked ? 'var(--accent)' : 'var(--border)'}`, background: checked ? 'var(--accent-dim)' : 'transparent', cursor: 'pointer', fontSize: 12.5 }}
+                        style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 2, border: `1px solid ${checked ? 'var(--accent)' : 'var(--border)'}`, background: checked ? 'var(--accent-dim)' : 'transparent', cursor: 'pointer', fontSize: 12.5 }}
                       >
                         <span style={{ width: 18, textAlign: 'center', color: checked ? 'var(--accent2)' : 'var(--text3)' }}>{checked ? '✓' : ''}</span>
                         <span className="mono" style={{ color: 'var(--accent2)', width: 90, flexShrink: 0 }}>{c.caseNo}</span>

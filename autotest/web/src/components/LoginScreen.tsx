@@ -43,7 +43,7 @@ export default function LoginScreen({ onLogin }: { onLogin: (role: string) => vo
     }}>
       <div className="card" style={{ width: 400, maxWidth: '100%', padding: 32 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
-          <div className="brand-logo" style={{ width: 40, height: 40, borderRadius: 10, display: 'grid', placeItems: 'center, flex-shrink: 0', fontSize: 18, fontWeight: 700 }}>A</div>
+          <div className="brand-logo" style={{ width: 40, height: 40, borderRadius: 2, display: 'grid', placeItems: 'center, flex-shrink: 0', fontSize: 18, fontWeight: 700 }}>A</div>
           <div>
             <div style={{ fontSize: 16, fontWeight: 600 }}>AutoTest 平台</div>
             <div style={{ fontSize: 12, opacity: 0.65 }}>鸿蒙三方库自动化测试</div>
@@ -59,7 +59,7 @@ export default function LoginScreen({ onLogin }: { onLogin: (role: string) => vo
           autoFocus
           style={{
             width: '100%', boxSizing: 'border-box', padding: '9px 12px', fontSize: 13,
-            borderRadius: 8, border: '1px solid var(--border, #334155)',
+            borderRadius: 2, border: '1px solid var(--border, #334155)',
             background: 'var(--panel2, #1e293b)', color: 'inherit', marginBottom: 12,
           }}
         />

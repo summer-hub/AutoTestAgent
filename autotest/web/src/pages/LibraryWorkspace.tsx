@@ -336,11 +336,13 @@ export default function LibraryWorkspace() {
         {' '}
         <div className="ws-list-h">
           {' '}
+          <div className="tk-eyebrow" style={{ marginBottom: 8 }}>
+            <span>Libraries</span>
+            <span style={{ marginLeft: 'auto' }}>
+              {libTotal > 0 ? `${libs.length}/${libTotal}` : libs.length}
+            </span>
+          </div>
           <input className="input" placeholder="搜索库名…" value={q} onChange={(e) => setQ(e.target.value)} />{' '}
-          <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
-            {' '}
-            {libTotal > 0 ? `已加载 ${libs.length} / ${libTotal} 个库` : `${libs.length} 个库`}
-          </div>{' '}
         </div>{' '}
         <div className="ws-list-body">
           {' '}
@@ -465,46 +467,32 @@ export default function LibraryWorkspace() {
               {' '}
               {/* ---- 概览 ---- */}
               {tab === 'overview' && (
-                <div className="grid-3">
-                  {' '}
-                  <div className="card">
-                    {' '}
-                    <div className="muted" style={{ fontSize: 11.5 }}>
-                      环境
-                    </div>{' '}
-                    <div style={{ fontSize: 15, fontWeight: 600, margin: '4px 0' }}>
-                      {' '}
-                      {profiles.length > 0 ? `${profiles.length} 份画像` : '未配置'}
-                    </div>{' '}
-                    <div className="muted" style={{ fontSize: 11.5 }}>
-                      {' '}
-                      {runs[0]
-                        ? `最近运行：${runs[0].status} · ${(runs[0].durationMs / 1000).toFixed(1)}s`
-                        : '尚无运行记录'}
-                    </div>{' '}
-                  </div>{' '}
-                  <div className="card">
-                    {' '}
-                    <div className="muted" style={{ fontSize: 11.5 }}>
-                      用例
-                    </div>{' '}
-                    <div style={{ fontSize: 15, fontWeight: 600, margin: '4px 0' }}>{caseTotal} 条</div>{' '}
-                    <div className="muted" style={{ fontSize: 11.5 }}>
-                      {' '}
-                      {casePage?.items.filter((c) => c.scriptStatus === '已绑定').length ?? 0} 条已绑定脚本
-                    </div>{' '}
-                  </div>{' '}
-                  <div className="card">
-                    {' '}
-                    <div className="muted" style={{ fontSize: 11.5 }}>
-                      问题
-                    </div>{' '}
-                    <div style={{ fontSize: 15, fontWeight: 600, margin: '4px 0' }}>{openTickets} 待处理</div>{' '}
-                    <div className="muted" style={{ fontSize: 11.5 }}>
-                      {' '}
-                      人工队列 {queue?.open ?? 0} 条
-                    </div>{' '}
-                  </div>{' '}
+                <div className="tk-metrics">
+                  <div className="tk-metric">
+                    <span className="k">Environment</span>
+                    <span className="v">{profiles.length > 0 ? profiles.length : '—'}</span>
+                    <span className="d">
+                      {profiles.length > 0 ? '份环境画像' : '未配置环境'}
+                      {runs[0] ? ` · 最近 ${runs[0].status} ${(runs[0].durationMs / 1000).toFixed(1)}s` : ''}
+                    </span>
+                  </div>
+                  <div className="tk-metric">
+                    <span className="k">Test Cases</span>
+                    <span className="v">{caseTotal}</span>
+                    <span className="d">
+                      条用例 · {casePage?.items.filter((c) => c.scriptStatus === '已绑定').length ?? 0} 条已绑脚本
+                    </span>
+                  </div>
+                  <div className="tk-metric">
+                    <span className="k">Issues</span>
+                    <span className="v">{openTickets}</span>
+                    <span className="d">待处理问题</span>
+                  </div>
+                  <div className="tk-metric">
+                    <span className="k">Human Queue</span>
+                    <span className="v">{queue?.open ?? 0}</span>
+                    <span className="d">人工队列待验收</span>
+                  </div>
                 </div>
               )}
               {/* ---- 环境（二级 Tab：环境画像 / 全量采集）---- */}

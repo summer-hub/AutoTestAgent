@@ -163,7 +163,7 @@ export default function BaselinesPage() {
               <div
                 key={r.id}
                 onClick={() => openRun(r)}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 8, cursor: 'pointer', border: '1px solid var(--border)', fontSize: 12.3 }}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 2, cursor: 'pointer', border: '1px solid var(--border)', fontSize: 12.3 }}
               >
                 <span className={`tag ${r.status === 'failed' ? 'red' : r.status === 'running' ? 'blue' : 'green'}`}>{r.status}</span>
                 <span className="mono" style={{ color: 'var(--accent2)' }}>{r.runNo}</span>
@@ -176,7 +176,7 @@ export default function BaselinesPage() {
           </div>
         )}
         {runDetail && (
-          <div style={{ marginTop: 10, padding: '10px 12px', background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 9, fontSize: 12 }}>
+          <div style={{ marginTop: 10, padding: '10px 12px', background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 2, fontSize: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
               <b className="mono" style={{ color: 'var(--accent2)' }}>{runDetail.runNo}</b>
               <span className={`tag ${runDetail.status === 'failed' ? 'red' : 'green'}`}>{runDetail.status}</span>
@@ -213,7 +213,7 @@ export default function BaselinesPage() {
                   {([['latest', '', '最新提交', '工作克隆当前 HEAD'], ['tag', '', 'Tag', '按 tag 定位提交'], ['manual', '', '指定 Commit', '手动填 commit 哈希']] as const).map(([v, icon, label, desc]) => (
                     <div
                       key={v}
-                      style={{ border: `1px solid ${form.source === v ? 'var(--accent)' : 'var(--border2)'}`, background: form.source === v ? 'var(--accent-dim)' : 'transparent', borderRadius: 9, padding: '10px 12px', cursor: 'pointer' }}
+                      style={{ border: `1px solid ${form.source === v ? 'var(--accent)' : 'var(--border2)'}`, background: form.source === v ? 'var(--accent-dim)' : 'transparent', borderRadius: 2, padding: '10px 12px', cursor: 'pointer' }}
                       onClick={() => setForm({ ...form, source: v })}
                     >
                       <div style={{ fontWeight: 600, fontSize: 12.3 }}>{icon} {label}</div>

@@ -232,7 +232,7 @@ export default function HumanQueuePage({ fixedLibraryId }: { fixedLibraryId?: nu
               </div>
 
               {expanded === it.id && (
-                <div style={{ marginTop: 8, background: 'var(--panel3)', borderRadius: 8, padding: 8, fontSize: 11.8, lineHeight: 1.8 }}>
+                <div style={{ marginTop: 8, background: 'var(--panel3)', borderRadius: 2, padding: 8, fontSize: 11.8, lineHeight: 1.8 }}>
                   <div><b>可测性判定</b>：{it.payload.testability || '未判定'} · <b>预计时长</b>：{it.payload.estimatedSeconds ?? '—'}s · <b>oracle 条数</b>：{it.payload.oracleCount ?? 0}</div>
                   {it.payload.steps && it.payload.steps.length > 0 && (
                     <div><b>步骤</b>：<span className="mono">{it.payload.steps.join(' → ').slice(0, 300)}</span></div>

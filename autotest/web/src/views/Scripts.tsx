@@ -268,7 +268,7 @@ export default function ScriptsPage({ fixedLibraryId }: { fixedLibraryId?: numbe
               <div
                 key={l.id}
                 className={`nav-item ${curLib === l.id ? 'active' : ''}`}
-                style={{ margin: 0, borderRadius: 7 }}
+                style={{ margin: 0, borderRadius: 2 }}
                 onClick={() => setCurLib(l.id)}
               >
                 {' '}
@@ -348,7 +348,7 @@ export default function ScriptsPage({ fixedLibraryId }: { fixedLibraryId?: numbe
                 flexWrap: 'wrap',
                 background: 'var(--accent-dim)',
                 border: '1px solid var(--accent)',
-                borderRadius: 9,
+                borderRadius: 2,
                 fontSize: 12.3,
               }}
             >
@@ -485,7 +485,7 @@ export default function ScriptsPage({ fixedLibraryId }: { fixedLibraryId?: numbe
               maxHeight: 'calc(100vh - 40px)',
               background: 'var(--panel)',
               border: '1px solid var(--border2)',
-              borderRadius: 16,
+              borderRadius: 2,
               boxShadow: '0 24px 80px rgba(0,0,0,.55)',
               display: 'flex',
               flexDirection: 'column',
@@ -514,7 +514,7 @@ export default function ScriptsPage({ fixedLibraryId }: { fixedLibraryId?: numbe
                 style={{
                   width: 28,
                   height: 28,
-                  borderRadius: 28,
+                  borderRadius: 2,
                   border: 'none',
                   background: 'none',
                   color: 'var(--text2)',
@@ -556,7 +556,7 @@ export default function ScriptsPage({ fixedLibraryId }: { fixedLibraryId?: numbe
               maxHeight: 'calc(100vh - 40px)',
               background: 'var(--panel)',
               border: '1px solid var(--border2)',
-              borderRadius: 16,
+              borderRadius: 2,
               boxShadow: '0 24px 80px rgba(0,0,0,.55)',
               display: 'flex',
               flexDirection: 'column',
@@ -587,7 +587,7 @@ export default function ScriptsPage({ fixedLibraryId }: { fixedLibraryId?: numbe
                 style={{
                   width: 28,
                   height: 28,
-                  borderRadius: 28,
+                  borderRadius: 2,
                   border: 'none',
                   background: 'none',
                   color: 'var(--text2)',
@@ -662,7 +662,7 @@ export default function ScriptsPage({ fixedLibraryId }: { fixedLibraryId?: numbe
               maxHeight: 'calc(100vh - 40px)',
               background: 'var(--panel)',
               border: '1px solid var(--border2)',
-              borderRadius: 16,
+              borderRadius: 2,
               boxShadow: '0 24px 80px rgba(0,0,0,.55)',
               display: 'flex',
               flexDirection: 'column',
@@ -694,7 +694,7 @@ export default function ScriptsPage({ fixedLibraryId }: { fixedLibraryId?: numbe
                 style={{
                   width: 28,
                   height: 28,
-                  borderRadius: 28,
+                  borderRadius: 2,
                   border: 'none',
                   background: 'none',
                   color: 'var(--text2)',

@@ -114,7 +114,7 @@ export default function RepoBrowser({ mode, taskType, targetLibId, initialTab, o
       <div style={{
         position: 'relative', zIndex: 1, width: 920, maxWidth: 'calc(100vw - 48px)',
         height: mode === 'input' ? undefined : 640, maxHeight: 'calc(100vh - 48px)',
-        background: 'var(--panel)', border: '1px solid var(--border2)', borderRadius: 16,
+        background: 'var(--panel)', border: '1px solid var(--border2)', borderRadius: 2,
         boxShadow: '0 24px 80px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column', overflow: 'hidden',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
@@ -131,7 +131,7 @@ export default function RepoBrowser({ mode, taskType, targetLibId, initialTab, o
             </div>
           )}
           <div style={{ flex: 1 }} />
-          <button className="s-header x" onClick={onClose} style={{ width: 28, height: 28, borderRadius: 28, border: 'none', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontSize: 14 }}>✕</button>
+          <button className="s-header x" onClick={onClose} style={{ width: 28, height: 28, borderRadius: 2, border: 'none', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontSize: 14 }}>✕</button>
         </div>
 
         {mode === 'input' ? (
@@ -166,7 +166,7 @@ export default function RepoBrowser({ mode, taskType, targetLibId, initialTab, o
                   key={r.id}
                   onClick={() => { setCur(r); void loadFiles(r, ''); }}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 8,
+                    display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 2,
                     cursor: 'pointer', background: cur?.id === r.id ? 'var(--accent-dim)' : 'transparent',
                     color: cur?.id === r.id ? 'var(--accent2)' : 'var(--text2)', fontSize: 12.5,
                   }}
@@ -221,7 +221,7 @@ export default function RepoBrowser({ mode, taskType, targetLibId, initialTab, o
                     {file.binary ? (
                       <div className="loading">二进制文件，无法预览</div>
                     ) : (
-                      <pre className="mono" style={{ fontSize: 12, lineHeight: 1.55, padding: 14, background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 10, whiteSpace: 'pre', maxHeight: '46vh', overflowY: 'auto' }}>{file.content}</pre>
+                      <pre className="mono" style={{ fontSize: 12, lineHeight: 1.55, padding: 14, background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 2, whiteSpace: 'pre', maxHeight: '46vh', overflowY: 'auto' }}>{file.content}</pre>
                     )}
                   </div>
                 )}

@@ -94,7 +94,7 @@ export default function DevicesPage() {
         {online.map((d) => (
           <div key={d.id} className="card">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-              <div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--panel3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17 }}></div>
+              <div style={{ width: 38, height: 38, borderRadius: 2, background: 'var(--panel3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17 }}></div>
               <div>
                 <div style={{ fontSize: 13.5, fontWeight: 600 }}>{d.model || '未知型号'}</div>
                 <div className="mono" style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 2 }}>{d.serial}</div>
@@ -146,12 +146,12 @@ export default function DevicesPage() {
       {detail && (
         <div className="s-overlay show">
           <div className="s-mask" onClick={() => setDetail(null)} />
-          <div style={{ position: 'relative', zIndex: 1, width: 560, maxWidth: 'calc(100vw - 40px)', maxHeight: 'calc(100vh - 40px)', background: 'var(--panel)', border: '1px solid var(--border2)', borderRadius: 16, boxShadow: '0 24px 80px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <div style={{ position: 'relative', zIndex: 1, width: 560, maxWidth: 'calc(100vw - 40px)', maxHeight: 'calc(100vh - 40px)', background: 'var(--panel)', border: '1px solid var(--border2)', borderRadius: 2, boxShadow: '0 24px 80px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
               <span style={{ fontSize: 15, fontWeight: 600 }}>设备详情 · {detail.model || '未知型号'}</span>
               <span className={`tag ${detail.status === 'online' ? 'green' : 'gray'}`}>{detail.status === 'online' ? '● 在线' : detail.status === 'history' ? '历史' : '离线'}</span>
               <div style={{ flex: 1 }} />
-              <button className="s-header x" onClick={() => setDetail(null)} style={{ width: 28, height: 28, borderRadius: 28, border: 'none', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontSize: 14 }}>✕</button>
+              <button className="s-header x" onClick={() => setDetail(null)} style={{ width: 28, height: 28, borderRadius: 2, border: 'none', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontSize: 14 }}>✕</button>
             </div>
             <div style={{ padding: '16px 18px', overflowY: 'auto' }}>
               <table>
@@ -176,7 +176,7 @@ export default function DevicesPage() {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {detailExecs.map((e) => (
-                    <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.3, border: '1px solid var(--border)', borderRadius: 8, padding: '7px 10px' }}>
+                    <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.3, border: '1px solid var(--border)', borderRadius: 2, padding: '7px 10px' }}>
                       <span className={`tag ${e.status === 'passed' ? 'green' : e.status === 'failed' ? 'red' : e.status === 'running' ? 'blue' : 'gray'}`}>
                         {e.status === 'passed' ? '通过' : e.status === 'failed' ? '失败' : e.status === 'running' ? '执行中' : e.status}
                       </span>

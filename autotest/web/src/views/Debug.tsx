@@ -120,7 +120,7 @@ export default function DebugPage() {
               <div
                 key={e.id}
                 className={`nav-item ${selected?.id === e.id ? 'active' : ''}`}
-                style={{ margin: 0, borderRadius: 7, flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}
+                style={{ margin: 0, borderRadius: 2, flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}
                 onClick={() => select(e)}
               >
                 <div style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 8 }}>
@@ -200,7 +200,7 @@ export default function DebugPage() {
                   <div
                     key={s.seq}
                     className={`step ${i === activeStep ? 'active' : ''}`}
-                    style={{ display: 'flex', gap: 10, padding: '7px 9px', borderRadius: 8, cursor: 'pointer', alignItems: 'baseline', background: i === activeStep ? 'var(--accent-dim)' : 'transparent' }}
+                    style={{ display: 'flex', gap: 10, padding: '7px 9px', borderRadius: 2, cursor: 'pointer', alignItems: 'baseline', background: i === activeStep ? 'var(--accent-dim)' : 'transparent' }}
                     onClick={() => setActiveStep(i)}
                   >
                     <span className="mono" style={{ fontSize: 11, color: 'var(--text3)', width: 26, flexShrink: 0, textAlign: 'right' }}>{String(s.seq).padStart(2, '0')}</span>
