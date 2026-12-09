@@ -22,7 +22,10 @@
     "verify:tabbar": "node scripts/browser-test/verify-tabbar.mjs",
     "verify:pull-entry": "node scripts/browser-test/verify-pull-entry.mjs",
     "verify:theme": "node scripts/browser-test/verify-theme.mjs",
-    "verify:workspace": "node scripts/browser-test/verify-workspace.mjs"
+    "verify:workspace": "node scripts/browser-test/verify-workspace.mjs",
+    "preview:embed": "node scripts/preview-embed.mjs",
+    "verify:embed": "node scripts/browser-test/verify-embed.mjs",
+    "shot": "node scripts/browser-test/shot.mjs"
   },
   "engines": {
     "node": ">=20"
