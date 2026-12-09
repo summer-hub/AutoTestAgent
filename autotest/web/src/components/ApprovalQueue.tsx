@@ -71,7 +71,7 @@ export default function ApprovalQueue() {
         </span>
       </div>
 
-      {error && <div className="error" style={{ marginBottom: 8 }}>⚠️ {error}</div>}
+      {error && <div className="error" style={{ marginBottom: 8 }}>{error}</div>}
       {msg && <div className="ok" style={{ marginBottom: 8 }}>✓ {msg}</div>}
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10 }}>

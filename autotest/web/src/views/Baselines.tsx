@@ -96,7 +96,7 @@ export default function BaselinesPage() {
 
   return (
     <>
-      {error && <div className="error" style={{ whiteSpace: 'pre-wrap' }}>⚠️ {error}</div>}
+      {error && <div className="error" style={{ whiteSpace: 'pre-wrap' }}>{error}</div>}
       {msg && <div className="ok" style={{ marginBottom: 10 }}>{msg}</div>}
 
       {/* 库选择 + 磁盘占用 */}
@@ -147,14 +147,14 @@ export default function BaselinesPage() {
               {b.repoSubpath && <span>子目录 {b.repoSubpath}</span>}
               <span className="mono" title={b.relDir}>{b.relDir}</span>
             </div>
-            {b.note && <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>📝 {b.note}</div>}
+            {b.note && <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>{b.note}</div>}
           </div>
         ))
       )}
 
       {/* 最近运行（test_runs） */}
       <div className="card" style={{ padding: '12px 16px', marginTop: 16 }}>
-        <div className="card-h"><span className="t">🧾 最近运行快照</span><span className="sub">每次计划执行生成一条 TR- 记录（含每库基线与用例版本快照）</span></div>
+        <div className="card-h"><span className="t">最近运行快照</span><span className="sub">每次计划执行生成一条 TR- 记录（含每库基线与用例版本快照）</span></div>
         {runs.length === 0 ? (
           <div className="loading">暂无运行记录（先在「执行计划」发起执行）</div>
         ) : (
@@ -210,7 +210,7 @@ export default function BaselinesPage() {
               <div className="s-field" style={{ marginBottom: 12, alignItems: 'flex-start' }}>
                 <div className="fl"><div className="ft">来源</div></div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, flex: 1 }}>
-                  {([['latest', '📌', '最新提交', '工作克隆当前 HEAD'], ['tag', '🏷️', 'Tag', '按 tag 定位提交'], ['manual', '✍️', '指定 Commit', '手动填 commit 哈希']] as const).map(([v, icon, label, desc]) => (
+                  {([['latest', '', '最新提交', '工作克隆当前 HEAD'], ['tag', '', 'Tag', '按 tag 定位提交'], ['manual', '', '指定 Commit', '手动填 commit 哈希']] as const).map(([v, icon, label, desc]) => (
                     <div
                       key={v}
                       style={{ border: `1px solid ${form.source === v ? 'var(--accent)' : 'var(--border2)'}`, background: form.source === v ? 'var(--accent-dim)' : 'transparent', borderRadius: 9, padding: '10px 12px', cursor: 'pointer' }}

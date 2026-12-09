@@ -112,12 +112,12 @@ const DEFAULT_THEME: ThemeState = { mode: 'auto', accent: 'auto' };
 
 /** 主题色预设的中文名与色板（供 UI 展示；色值与 styles.css 的 data-accent 一致）。 */
 export const ACCENT_PRESETS: Array<{ key: ThemeAccent; label: string; color: string }> = [
-  { key: 'auto', label: '跟随宿主', color: 'var(--dsw-alias-button-primary-fill, #5686fe)' },
-  { key: 'blue', label: '经典蓝', color: '#5686fe' },
-  { key: 'green', label: '清新绿', color: '#22c55e' },
-  { key: 'purple', label: '优雅紫', color: '#8b5cf6' },
-  { key: 'orange', label: '活力橙', color: '#f59e0b' },
-  { key: 'red', label: '中国红', color: '#ef4444' },
+  { key: 'auto', label: '跟随宿主', color: 'var(--pk-auto)' },
+  { key: 'blue', label: '雾蓝', color: 'var(--pk-blue)' },
+  { key: 'green', label: '苔绿', color: 'var(--pk-green)' },
+  { key: 'purple', label: '藕紫', color: 'var(--pk-purple)' },
+  { key: 'orange', label: '陶土', color: 'var(--pk-orange)' },
+  { key: 'red', label: '砖红', color: 'var(--pk-red)' },
 ];
 
 export const MODE_LABEL: Record<ThemeMode, string> = {

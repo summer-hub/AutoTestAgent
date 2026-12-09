@@ -93,7 +93,7 @@ export default function ApiKeyManager() {
         <span className="sub">认证 + RBAC（admin/operator/viewer）· 仅管理员可管理 · Key 只存哈希，明文仅创建时展示一次</span>
       </div>
 
-      {error && <div className="error" style={{ marginBottom: 8 }}>⚠️ {error}</div>}
+      {error && <div className="error" style={{ marginBottom: 8 }}>{error}</div>}
       {msg && <div className="ok" style={{ marginBottom: 8 }}>✓ {msg}</div>}
 
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
@@ -138,7 +138,7 @@ export default function ApiKeyManager() {
 
       {created && (
         <div className="card" style={{ background: 'var(--panel3, #1e293b)', marginBottom: 12, border: '1px solid var(--warn, #f59e0b)' }}>
-          <div style={{ fontSize: 12.5, marginBottom: 6 }}>🔑 Key「{created.name}」明文（**仅此一次**，刷新后无法再查看）：</div>
+          <div style={{ fontSize: 12.5, marginBottom: 6 }}>Key「{created.name}」明文（**仅此一次**，刷新后无法再查看）：</div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <code className="mono" style={{ fontSize: 12, wordBreak: 'break-all', flex: 1 }}>{created.key}</code>
             <button className="btn" onClick={() => void copy(created.key)}>复制</button>
@@ -167,7 +167,7 @@ export default function ApiKeyManager() {
             <tr key={k.id}>
               <td>{k.name}</td>
               <td><span className="tag">{ROLE_LABEL[k.role] ?? k.role}</span></td>
-              <td>{k.enabled ? '✅ 启用' : '⛔ 已吊销'}</td>
+              <td>{k.enabled ? '启用' : '已吊销'}</td>
               <td className="muted">{k.expiresAt || '永久'}</td>
               <td className="muted">{k.lastUsedAt || '从未使用'}</td>
               <td className="muted">{k.createdAt}</td>

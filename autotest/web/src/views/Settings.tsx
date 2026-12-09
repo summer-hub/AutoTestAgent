@@ -136,17 +136,20 @@ export default function SettingsPage() {
 
   return (
     <>
-      <div className="page-title">系统配置</div>
-      <div className="page-desc">
-        仿 DSH 风格的基本功能配置：AI 任务 / 执行计划 / 数据缓存与分表 / 设备执行（模型管理复用 DSH 设置 → 模型）
+      <div className="page-head">
+        <div className="page-head-main">
+          <div className="page-title">系统配置</div>
+          <div className="page-desc">
+            仿 DSH 风格的基本功能配置：AI 任务 / 执行计划 / 数据缓存与分表 / 设备执行（模型管理复用 DSH 设置 → 模型）
+          </div>
+        </div>
+        <div className="page-head-actions">
+          <button className="btn primary" disabled={saving} onClick={save}>{saving ? '保存中…' : '保存全部配置'}</button>
+        </div>
       </div>
 
-      {error && <div className="error">⚠️ {error}</div>}
+      {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
-
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
-        <button className="btn primary" disabled={saving} onClick={save}>{saving ? '保存中…' : '保存全部配置'}</button>
-      </div>
 
       <ApiKeyManager />
 
@@ -188,7 +191,7 @@ export default function SettingsPage() {
                 {f.key === 'app.workspace' && (
                   <>
                     <div style={{ display: 'flex', gap: 6 }}>
-                      <button className="btn sm" type="button" title="在服务器本机打开（不存在则创建）该目录" onClick={() => void openWsDir()}>📂 打开 / 创建目录</button>
+                      <button className="btn sm" type="button" title="在服务器本机打开（不存在则创建）该目录" onClick={() => void openWsDir()}>打开 / 创建目录</button>
                       <button className="btn sm" type="button" disabled={!wsInfo} title="把当前实际生效的工作区路径填入输入框" onClick={() => wsInfo && setValues((v) => ({ ...v, 'app.workspace': wsInfo.effective }))}>↙ 填入生效路径</button>
                     </div>
                     {wsInfo && (
@@ -197,7 +200,7 @@ export default function SettingsPage() {
                       </span>
                     )}
                     {wsInfo?.notice && (
-                      <span className="s-notice" style={{ wordBreak: 'break-all' }}>{wsInfo.notice}</span>
+                      <span className="s-notice" style={{ wordBreak: 'break-all' }}>{wsInfo.notice.replace(/^[\u26A0\uFE0F]+\s*/u, '')}</span>
                     )}
                   </>
                 )}
@@ -206,7 +209,7 @@ export default function SettingsPage() {
           </div>
           {sec.title === 'Agent 与任务' && dshDefault && (
             <div className="muted" style={{ fontSize: 11.5, marginTop: 10 }}>
-              ⚡ DSH 当前默认模型：{dshDefault.provider}/{dshDefault.model}（默认模型留空时自动跟随）
+              DSH 当前默认模型：{dshDefault.provider}/{dshDefault.model}（默认模型留空时自动跟随）
             </div>
           )}
         </div>
@@ -214,7 +217,7 @@ export default function SettingsPage() {
 
       <div className="card">
         <div className="card-h">
-          <span className="t">🗄️ 分表统计（M7 · library_id % {values['data.shardCount'] ?? 16}）</span>
+          <span className="t">分表统计（M7 · library_id % {values['data.shardCount'] ?? 16}）</span>
           <span className="sub">生产 MySQL 按 cases_{'{'}shard{'}'} 物理分表，SQLite 开发单表但路由一致</span>
         </div>
         <div style={{ maxHeight: 260, overflowY: 'auto' }}>

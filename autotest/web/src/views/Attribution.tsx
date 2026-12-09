@@ -110,7 +110,7 @@ export default function AttributionPage() {
       <div className="page-title">归因分析</div>
       <div className="page-desc">勾选任意失败的执行记录进行 AI 归因：单条、多条跨库、整库全选或全部库，自由组合</div>
 
-      {error && <div className="error">⚠️ {error}</div>}
+      {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
 
       {/* 范围操作条 */}
@@ -119,8 +119,8 @@ export default function AttributionPage() {
           <option value="">全部库（{libs.length}）</option>
           {libs.map((l) => <option key={l} value={l}>{l}</option>)}
         </select>
-        <button className="btn sm" onClick={() => selectAllVisible()}>☑ 全选{libFilter ? `「${libFilter}」` : '当前列表'}</button>
-        <button className="btn sm" onClick={() => { const n = new Set<number>(); failed.forEach((f) => n.add(f.id)); setSel(n); }}>🌐 选择全部库所有失败</button>
+        <button className="btn sm" onClick={() => selectAllVisible()}>全选{libFilter ? `「${libFilter}」` : '当前列表'}</button>
+        <button className="btn sm" onClick={() => { const n = new Set<number>(); failed.forEach((f) => n.add(f.id)); setSel(n); }}>选择全部库所有失败</button>
         {sel.size > 0 && (
           <>
             <span className="tag blue">已选 {sel.size} 条 · 涉及 {selLibs.length} 个库 · 去重后 {selCaseIds.length} 条用例</span>
@@ -130,7 +130,7 @@ export default function AttributionPage() {
         )}
         <div style={{ flex: 1 }} />
         <button className="btn primary" disabled={busy || sel.size === 0} onClick={() => void run()}>
-          {busy ? '归因分析中…' : `🧠 开始归因分析${sel.size > 0 ? `（${sel.size} 条）` : ''}`}
+          {busy ? '归因分析中…' : `开始归因分析${sel.size > 0 ? `（${sel.size} 条）` : ''}`}
         </button>
       </div>
 

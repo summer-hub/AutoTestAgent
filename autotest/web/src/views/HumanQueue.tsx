@@ -188,7 +188,7 @@ export default function HumanQueuePage({ fixedLibraryId }: { fixedLibraryId?: nu
         </button>
       </div>
 
-      {error && <div className="error">⚠️ {error}</div>}
+      {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
 
       {data && Object.keys(data.byStage).length > 0 && (

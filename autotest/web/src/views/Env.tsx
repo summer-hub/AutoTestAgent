@@ -68,7 +68,7 @@ export default function EnvPage({ fixedLibraryId }: { fixedLibraryId?: number } 
         <button className="btn sm" onClick={load} disabled={busy}>刷新</button>
       </div>
 
-      {error && <div className="error">⚠️ {error}</div>}
+      {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
 
       <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
@@ -82,7 +82,7 @@ export default function EnvPage({ fixedLibraryId }: { fixedLibraryId?: number } 
         <div style={{ marginTop: 12 }}>
           {scripts.drift.length > 0 && (
             <div className="error" style={{ marginBottom: 10 }}>
-              ⚠️ {scripts.drift.length} 个脚本契约与记录不一致（升级后需重跑锁）：{scripts.drift.map((d) => d.id).join(', ')}
+              {scripts.drift.length} 个脚本契约与记录不一致（升级后需重跑锁）：{scripts.drift.map((d) => d.id).join(', ')}
             </div>
           )}
           <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
@@ -189,10 +189,10 @@ export default function EnvPage({ fixedLibraryId }: { fixedLibraryId?: number } 
                       <span className="muted"> {(s.durationMs / 1000).toFixed(1)}s</span>
                       {s.artifacts.filter((a) => a.exists).map((a) => (
                         <div key={a.name} className="muted mono" style={{ fontSize: 10.5 }}>
-                          📦 {a.name} · {(a.size / 1024).toFixed(0)}KB · {a.sha256.slice(0, 8)}
+                          {a.name} · {(a.size / 1024).toFixed(0)}KB · {a.sha256.slice(0, 8)}
                         </div>
                       ))}
-                      {s.logPath && <div className="muted mono" style={{ fontSize: 10.5 }}>📄 {s.logPath}</div>}
+                      {s.logPath && <div className="muted mono" style={{ fontSize: 10.5 }}>{s.logPath}</div>}
                     </div>
                   ))}
                 </div>

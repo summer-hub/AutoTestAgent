@@ -109,7 +109,7 @@ export default function DebugPage() {
       </div>
       <div className="page-desc">执行轨迹可视化 · 左侧执行步骤 · 右侧 AI 思考过程 · 下方可追问判定依据</div>
 
-      {error && <div className="error">⚠️ {error}</div>}
+      {error && <div className="error">{error}</div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 14, marginBottom: 14 }}>
         {/* 执行记录列表 */}
@@ -143,14 +143,14 @@ export default function DebugPage() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
             <div className="card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
               <div className="card-h" style={{ padding: '10px 14px', marginBottom: 0, borderBottom: '1px solid var(--border)' }}>
-                <span className="t">🎬 执行轨迹 · {selected.caseNo}</span>
+                <span className="t">执行轨迹 · {selected.caseNo}</span>
                 <span className="sub">
                   {selected.libraryName} · 设备 {selected.deviceSerial ?? '—'}
                   <button
                     className="btn" style={{ marginLeft: 10, padding: '2px 10px', fontSize: 11.5 }}
                     onClick={() => { setIssueOpen(!issueOpen); setIssueCreated(''); }}
                     title="以此执行建工单：工单自动带基线/运行/用例版本链路（设计 §9.1）"
-                  >🐞 建工单</button>
+                  >建工单</button>
                 </span>
               </div>
               {/* B3：从执行建工单（现象必填 —— 它是 AI 的分析对象） */}
@@ -158,7 +158,7 @@ export default function DebugPage() {
                 <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border)', background: 'var(--bg2)' }}>
                   {issueCreated ? (
                     <div style={{ fontSize: 12, color: 'var(--text2)' }}>
-                      ✅ 工单已创建：<span className="mono">{issueCreated}</span>（已绑定执行 #{selected.id}）—— 到「问题工单」页触发分析。
+                      工单已创建：<span className="mono">{issueCreated}</span>（已绑定执行 #{selected.id}）—— 到「问题工单」页触发分析。
                     </div>
                   ) : (
                     <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
@@ -178,7 +178,7 @@ export default function DebugPage() {
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '8px 14px', borderBottom: '1px solid var(--border)', background: 'var(--bg2)' }}>
                 {selected.baselineId ? (
                   <span className="tag blue" title={`基线 ${baselineInfo?.baselineNo ?? '#' + selected.baselineId} · ${baselineInfo?.versionLabel ?? ''}\n物理快照：${baselineInfo?.relDir ?? ''}`}>
-                    🧷 {baselineInfo?.baselineNo ?? `基线 #${selected.baselineId}`}（{(selected.commitSha || baselineInfo?.commitSha || '').slice(0, 8) || '?'}）
+                    {baselineInfo?.baselineNo ?? `基线 #${selected.baselineId}`}（{(selected.commitSha || baselineInfo?.commitSha || '').slice(0, 8) || '?'}）
                   </span>
                 ) : (
                   <span className="tag gray" title="该执行创建于 B1 追溯上线前，或库未纳入基线追溯">基线：未知（历史数据）</span>
@@ -216,7 +216,7 @@ export default function DebugPage() {
             </div>
             <div className="card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
               <div className="card-h" style={{ padding: '10px 14px', marginBottom: 0, borderBottom: '1px solid var(--border)' }}>
-                <span className="t">🧠 AI 思考过程</span>
+                <span className="t">AI 思考过程</span>
                 <span className="sub">逐步推理 · 可追问</span>
               </div>
               <div style={{ flex: 1, overflowY: 'auto', padding: '14px 16px', fontSize: 12.6, lineHeight: 1.8, color: 'var(--text2)', whiteSpace: 'pre-wrap', maxHeight: 300 }}>
@@ -232,7 +232,7 @@ export default function DebugPage() {
               </div>
               {answers.map((a, i) => (
                 <div key={i} style={{ padding: '10px 14px', borderTop: '1px solid var(--border)' }}>
-                  <div style={{ color: 'var(--text2)', fontSize: 12.6 }}>💬 {a.q}</div>
+                  <div style={{ color: 'var(--text2)', fontSize: 12.6 }}>{a.q}</div>
                   <div style={{ color: 'var(--text3)', fontSize: 12, marginTop: 4, lineHeight: 1.6 }}>AI：{a.a}</div>
                 </div>
               ))}

@@ -71,7 +71,7 @@ writeFileSync('.test-results/web/auth-login-gate.png', Buffer.from(shot1.data, '
 await setReactInput('input[type="password"]', KEY);
 await session.evalJs(`[...document.querySelectorAll('button')].find(b => b.textContent.includes('登 录'))?.click()`);
 await sleep(2200);
-check(await session.evalJs(`(document.querySelector('.topbar .crumb b')?.textContent || '').trim() === '首页'`), '正确 Key → 进入主界面（面包屑「首页」）');
+check(await session.evalJs(`(document.querySelector('.topbar .tb-crumb b')?.textContent || '').trim() === '首页'`), '正确 Key → 进入主界面（面包屑「首页」）');
 check(await bodyHas('任务管理'), '侧边导航渲染（主界面而非登录门）');
 
 // 3. 系统配置页 → Key 管理区

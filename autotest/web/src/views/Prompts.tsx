@@ -42,9 +42,9 @@ export default function PromptsPage() {
     <>
       <div className="page-title">Prompt 管理</div>
       <div className="page-desc">预设 Agent 的提示词模板 · 支持变量注入（{"{library}"} {"{version}"} 等）· 任务执行时按角色自动选用</div>
-      <div className="muted" style={{ fontSize: 11.5, marginBottom: 10 }}>💡 每个模板可绑定一个「技能」：执行对应 Agent 任务时，技能说明会注入提示词。你可以自定义技能内容。</div>
+      <div className="muted" style={{ fontSize: 11.5, marginBottom: 10 }}>每个模板可绑定一个「技能」：执行对应 Agent 任务时，技能说明会注入提示词。你可以自定义技能内容。</div>
 
-      {error && <div className="error">⚠️ {error}</div>}
+      {error && <div className="error">{error}</div>}
 
       <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
         <button className="btn primary" onClick={() => { setEditing(null); setForm({ name: '', role: '', content: '', skill: '' }); setEditing({ id: 0, name: '', role: '', content: '', skill: '', variables: [], builtin: false, version: 0, updatedAt: '' }); }}>
@@ -65,7 +65,7 @@ export default function PromptsPage() {
             <div className="muted" style={{ fontSize: 12, lineHeight: 1.7, maxHeight: 96, overflow: 'hidden' }}>{p.content ?? ''}</div>
             <div style={{ marginTop: 10, fontSize: 11.5, display: 'flex', alignItems: 'center', gap: 8 }}>
               <span className="muted">角色：{p.role || '—'}</span>
-              {p.skill && <span className="tag cyan" title={p.skill}>⚡ 技能</span>}
+              {p.skill && <span className="tag cyan" title={p.skill}>技能</span>}
               {(p.variables ?? []).map((v) => <span key={v} className="tag blue">{"{"}{v}{"}"}</span>)}
               <span style={{ flex: 1 }} />
               {!p.builtin && (

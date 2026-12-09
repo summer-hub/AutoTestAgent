@@ -95,7 +95,8 @@ try {
       hasEmpty: !!document.querySelector('.ws-subbody .empty'),
     })`));
     check(cs.active?.includes('用例'), '切到「用例」Tab', String(cs.active));
-    check(cs.subTabs.length === 4, '用例 Tab 有 4 个二级子 Tab', JSON.stringify(cs.subTabs));
+    // 用例/脚本/接口面/覆盖矩阵/PR 跟踪 = 5 个子 Tab（PR 跟踪后并入用例组）
+    check(cs.subTabs.length === 5, '用例 Tab 有 5 个二级子 Tab', JSON.stringify(cs.subTabs));
     // B2 后嵌入的是完整 CasesPage：有表格行、或它自己的空态、或有实际内容
     // （该库无用例时 CasesPage 渲染自己的库选择侧栏，同样是有效内容）
     check(cs.rows > 0 || cs.hasEmpty || cs.bodyText.length > 50,

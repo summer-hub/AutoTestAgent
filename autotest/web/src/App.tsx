@@ -18,20 +18,23 @@ import SettingsModal from './components/SettingsModal';
 import LoginScreen from './components/LoginScreen';
 import TabBar from './components/TabBar';
 import ThemeSwitch from './components/ThemeSwitch';
+import { Icon, type IconName } from './components/Icon';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ROLE_LABEL, setRole } from './authState';
 
 export type PageKey = 'home' | 'workspace' | 'assets' | 'execution' | 'config' | 'tasks' | 'libraries' | 'api' | 'coverage' | 'human' | 'knowledge' | 'cases' | 'scripts' | 'plans' | 'analysis' | 'attribution' | 'debug' | 'devices' | 'prompts' | 'agents' | 'env' | 'survey' | 'issues' | 'settings';
 
-const NAV: Array<{ group: string; items: Array<{ key: PageKey; icon: string; label: string; badge?: string }> }> = [
+interface NavItem { key: PageKey; icon: IconName; label: string; badge?: string }
+
+const NAV: Array<{ group: string; items: NavItem[] }> = [
   {
     group: '工作台',
     items: [
-      { key: 'home', icon: '🏠', label: '首页' },
-      { key: 'workspace', icon: '🗂️', label: '库工作区' },
-      { key: 'assets', icon: '📦', label: '资产' },
-      { key: 'execution', icon: '⚡', label: '执行' },
-      { key: 'config', icon: '⚙️', label: '配置' },
+      { key: 'home', icon: 'home', label: '首页' },
+      { key: 'workspace', icon: 'layers', label: '库工作区' },
+      { key: 'assets', icon: 'box', label: '资产' },
+      { key: 'execution', icon: 'bolt', label: '执行' },
+      { key: 'config', icon: 'sliders', label: '配置' },
     ],
   },
 ];
@@ -41,11 +44,37 @@ const TITLES: Record<PageKey, string> = {
   attribution: '归因分析', debug: '调试会话', devices: '设备管理', prompts: 'Prompt 管理', agents: 'Agent 绑定', env: '环境准备', survey: '全量分析', issues: '问题归因', workspace: '库工作区', assets: '资产', execution: '执行', config: '配置', settings: '系统配置',
 };
 
-/** 页面 → 所属分组（面包屑第一段，如「智能分析 / 执行计划」）。 */
+/** 英文副标题：编辑部式排版里那一行 9px 大写等宽小字。 */
+const TITLE_EN: Record<PageKey, string> = {
+  home: 'Overview', tasks: 'Tasks', libraries: 'Libraries', api: 'API Catalog', coverage: 'Coverage',
+  human: 'Human Queue', knowledge: 'Knowledge', cases: 'Test Cases', scripts: 'Scripts', plans: 'Plans',
+  analysis: 'Analysis', attribution: 'Attribution', debug: 'Debug', devices: 'Devices', prompts: 'Prompts',
+  agents: 'Agents', env: 'Environment', survey: 'Survey', issues: 'Issues', workspace: 'Library Workspace',
+  assets: 'Assets', execution: 'Execution', config: 'Config', settings: 'Settings',
+};
+
+/** 页面 → 编号（NAV 展平后的序号，01、02……）；不在导航里的深层页面返回 null。 */
+const NAV_INDEX: Partial<Record<PageKey, string>> = (() => {
+  const m: Partial<Record<PageKey, string>> = {};
+  let n = 0;
+  for (const g of NAV) for (const it of g.items) m[it.key] = String(++n).padStart(2, '0');
+  return m;
+})();
+
+/** 深层页面（不在侧栏）归属的分组：面包屑的父级，避免出现「/ 任务管理」这种空父级。 */
+const DEEP_GROUP: Partial<Record<PageKey, string>> = {
+  tasks: '执行', plans: '执行', devices: '执行', debug: '执行', analysis: '配置',
+  cases: '库工作区', scripts: '库工作区', env: '库工作区', survey: '库工作区',
+  issues: '库工作区', human: '库工作区', attribution: '库工作区', libraries: '库工作区',
+  api: '库工作区', coverage: '库工作区', knowledge: '资产', prompts: '配置', agents: '配置',
+  settings: '系统',
+};
+
+/** 页面 → 所属分组（面包屑第一段，如「执行 / 执行计划」）。 */
 const GROUP_OF: Record<PageKey, string> = (() => {
   const m = {} as Record<PageKey, string>;
   for (const g of NAV) for (const it of g.items) m[it.key] = g.group;
-  return m;
+  return Object.assign(m, DEEP_GROUP);
 })();
 
 // 嵌入 DSH GUI 时由构建注入 VITE_EMBED=1：隐藏独立侧边栏/顶栏，改用紧凑导航；
@@ -182,6 +211,9 @@ export default function App() {
 
   // 顶栏/角标文本：后端版本 + 库引擎 + （认证开启时的）当前角色
   const pillText = `${backend ? `v${backend.version} · ${backend.db}` : '连接中'}${auth.enabled && auth.role ? ` · ${ROLE_LABEL[auth.role] ?? auth.role}` : ''}`;
+  // 嵌入布局的侧栏只有 190px，底栏还要并排两个主题按钮 + 收起按钮：
+  // 完整胶囊会被裁成「0.0-rc.1 …」。这里只保留版本号，db/角色放 title 里。
+  const embedPillText = backend ? `v${backend.version}` : '连接中';
 
   if (EMBED) {
     // 嵌入 DSH 主区的布局：左侧导航栏 + 右侧页面详情（面包屑 + 内容）。
@@ -196,19 +228,20 @@ export default function App() {
               <span className="embed-brand-sub">鸿蒙三方库自动化测试</span>
             </span>
           </div>
-          <nav className="embed-nav">
-            {NAV.map((g) => (
+          <nav className="embed-nav" aria-label="主导航">
+            {NAV.map((g, gi) => (
               <div key={g.group} className="embed-nav-group">
-                <div className="embed-nav-group-title">{g.group}</div>
+                <div className="embed-nav-group-title">{String(gi + 1).padStart(2, '0')} / {g.group}</div>
                 {g.items.map((it) => (
                   <button
                     key={it.key}
                     type="button"
                     title={it.label}
+                    aria-current={page === it.key ? 'page' : undefined}
                     className={`embed-nav-item ${page === it.key ? 'active' : ''}`}
                     onClick={() => goto(it.key)}
                   >
-                    <span className="ico">{it.icon}</span>
+                    <span className="ico"><Icon name={it.icon} size={15} /></span>
                     <span className="lbl">{it.label}</span>
                   </button>
                 ))}
@@ -216,8 +249,8 @@ export default function App() {
             ))}
           </nav>
           <div className="embed-side-foot">
-            <span className="tb-pill" title={backend ? `后端版本 ${backend.version} · ${backend.db}` : '加载中'}>
-              <span className="dot green" /> {pillText}
+            <span className="tb-pill" title={backend ? `后端版本 ${backend.version} · ${backend.db}${auth.enabled && auth.role ? ` · ${ROLE_LABEL[auth.role] ?? auth.role}` : ''}` : '加载中'}>
+              <span className="dot green" /> {embedPillText}
             </span>
             <ThemeSwitch />
             <button
@@ -233,13 +266,15 @@ export default function App() {
         </aside>
         <main className="embed-main">
           <nav className="embed-crumb" aria-label="当前位置">
+            {NAV_INDEX[page] && <span className="tb-index">{NAV_INDEX[page]}</span>}
             <span className="crumb-group">{GROUP_OF[page]}</span>
             <span className="crumb-sep">/</span>
             <b>{TITLES[page]}</b>
+            <span className="tb-en">{TITLE_EN[page]}</span>
           </nav>
           <TabBar active={page} titles={TITLES} onNavigate={goto} onRefresh={() => setContentKey((k) => k + 1)} compact />
           <div className="embed-content">
-            {renderPage()}
+            <div className="content-inner">{renderPage()}</div>
           </div>
         </main>
       </div>
@@ -251,35 +286,60 @@ export default function App() {
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-logo">A</div>
-          <div>
-            <div className="brand-name">AutoTest 平台</div>
-            <div className="brand-sub">鸿蒙三方库自动化测试</div>
+          <div className="brand-text">
+            <div className="brand-name">AutoTest</div>
+            <div className="brand-sub">HarmonyOS Testing</div>
           </div>
         </div>
-        <nav className="nav">
+        <div className="side-caption">鸿蒙三方库自动化测试平台</div>
+
+        <nav className="nav" aria-label="主导航">
           {NAV.map((g) => (
-            <div key={g.group}>
-              <div className="nav-group">{g.group}</div>
+            <div key={g.group} className="nav-group-wrap">
+              <div className="nav-group">
+                <span>{g.group}</span>
+              </div>
               {g.items.map((it) => (
-                <div key={it.key} className={`nav-item ${page === it.key ? 'active' : ''}`} onClick={() => goto(it.key)}>
-                  <span className="ico">{it.icon}</span>
-                  {it.label}
+                <button
+                  key={it.key}
+                  type="button"
+                  aria-current={page === it.key ? 'page' : undefined}
+                  className={`nav-item ${page === it.key ? 'active' : ''}`}
+                  onClick={() => goto(it.key)}
+                >
+                  <span className="ico"><Icon name={it.icon} size={16} /></span>
+                  <span className="lbl">{it.label}</span>
                   {it.badge && <span className="badge">{it.badge}</span>}
-                </div>
+                  <span className="idx" aria-hidden="true">{NAV_INDEX[it.key]}</span>
+                </button>
               ))}
             </div>
           ))}
         </nav>
-        <div className="set-trigger" onClick={() => setSettingsOpen(true)}>
-          <span style={{ fontSize: 15 }}>⚙️</span>设置
-          <span className="badge" style={{ marginLeft: 'auto', fontSize: 10.5, background: 'var(--panel3)', color: 'var(--text3)', padding: '1px 7px', borderRadius: 10 }}>自定义模型</span>
+
+        <div className="side-foot">
+          <button type="button" className="set-trigger" onClick={() => setSettingsOpen(true)}>
+            <Icon name="sliders" size={14} />
+            设置
+            <span className="hint">MODEL</span>
+          </button>
+          <div className="side-foot-row">
+            <span className={`dot ${backend ? 'green' : ''}`} />
+            <span className="side-version" title={backend ? `后端版本 ${backend.version} · ${backend.db}` : '正在连接后端'}>
+              {backend ? `v${backend.version} · ${backend.db}` : '连接中'}
+            </span>
+          </div>
         </div>
       </aside>
 
       <div className="main">
         <header className="topbar">
-          <div className="crumb">
-            工作台 / <b>{TITLES[page]}</b>
+          <div className="tb-crumb">
+            {NAV_INDEX[page] && <span className="tb-index">{NAV_INDEX[page]}</span>}
+            <span className="crumb-group">{GROUP_OF[page]}</span>
+            <span className="tb-sep">/</span>
+            <b>{TITLES[page]}</b>
+            <span className="tb-en">{TITLE_EN[page]}</span>
           </div>
           <div className="tb-spacer" />
           <ThemeSwitch />
@@ -289,7 +349,7 @@ export default function App() {
         </header>
         <TabBar active={page} titles={TITLES} onNavigate={goto} onRefresh={() => setContentKey((k) => k + 1)} />
         <div className="content">
-          {renderPage()}
+          <div className="content-inner">{renderPage()}</div>
         </div>
       </div>
 

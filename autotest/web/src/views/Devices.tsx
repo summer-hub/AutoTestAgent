@@ -83,10 +83,10 @@ export default function DevicesPage() {
       <div className="page-title">设备管理</div>
       <div className="page-desc">连接真机后自动检测上线（启动即扫 + 周期检测，默认 30s 可配置）· 无需手动点击识别</div>
 
-      {error && <div className="error">⚠️ {error}</div>}
+      {error && <div className="error">{error}</div>}
 
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, alignItems: 'center' }}>
-        <button className="btn primary" onClick={scan} disabled={scanning}>📡 {scanning ? '识别中…' : '立即扫描'}</button>
+        <button className="btn primary" onClick={scan} disabled={scanning}>{scanning ? '识别中…' : '立即扫描'}</button>
         <span className="muted" style={{ fontSize: 12 }}>{msg || '自动检测已开启：连接鸿蒙机型设备后数秒内自动上线；也可点击立即扫描'}</span>
       </div>
 
@@ -94,7 +94,7 @@ export default function DevicesPage() {
         {online.map((d) => (
           <div key={d.id} className="card">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-              <div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--panel3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17 }}>📱</div>
+              <div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--panel3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17 }}></div>
               <div>
                 <div style={{ fontSize: 13.5, fontWeight: 600 }}>{d.model || '未知型号'}</div>
                 <div className="mono" style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 2 }}>{d.serial}</div>
@@ -117,7 +117,7 @@ export default function DevicesPage() {
 
       <div className="card" style={{ marginTop: 14 }}>
         <div className="card-h">
-          <span className="t">🕘 离线 / 历史设备</span>
+          <span className="t">离线 / 历史设备</span>
           <span className="sub">共 {offlineList.length} 台 · 重新连接后自动恢复在线</span>
         </div>
         {offlineList.length === 0 ? (
@@ -148,7 +148,7 @@ export default function DevicesPage() {
           <div className="s-mask" onClick={() => setDetail(null)} />
           <div style={{ position: 'relative', zIndex: 1, width: 560, maxWidth: 'calc(100vw - 40px)', maxHeight: 'calc(100vh - 40px)', background: 'var(--panel)', border: '1px solid var(--border2)', borderRadius: 16, boxShadow: '0 24px 80px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
-              <span style={{ fontSize: 15, fontWeight: 600 }}>📱 设备详情 · {detail.model || '未知型号'}</span>
+              <span style={{ fontSize: 15, fontWeight: 600 }}>设备详情 · {detail.model || '未知型号'}</span>
               <span className={`tag ${detail.status === 'online' ? 'green' : 'gray'}`}>{detail.status === 'online' ? '● 在线' : detail.status === 'history' ? '历史' : '离线'}</span>
               <div style={{ flex: 1 }} />
               <button className="s-header x" onClick={() => setDetail(null)} style={{ width: 28, height: 28, borderRadius: 28, border: 'none', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontSize: 14 }}>✕</button>
@@ -189,7 +189,7 @@ export default function DevicesPage() {
               )}
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '12px 18px', borderTop: '1px solid var(--border)' }}>
-              <button className="btn" disabled={rescanning} onClick={() => void rescan()} title="hdc list targets 实时识别并刷新在线状态">{rescanning ? '识别中…' : '🔄 重新识别'}</button>
+              <button className="btn" disabled={rescanning} onClick={() => void rescan()} title="hdc list targets 实时识别并刷新在线状态">{rescanning ? '识别中…' : '重新识别'}</button>
               <button className="btn primary" onClick={() => setDetail(null)}>关闭</button>
             </div>
           </div>

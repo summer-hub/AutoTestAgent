@@ -101,7 +101,7 @@ export default function SurveyPage() {
         </button>
       </div>
 
-      {error && <div className="error">⚠️ {error}</div>}
+      {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
 
       {/* ---------- 核心指标（规模化成不成立的判据）---------- */}

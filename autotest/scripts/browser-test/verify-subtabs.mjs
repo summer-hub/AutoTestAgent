@@ -31,7 +31,7 @@ try {
       subTabs: [...document.querySelectorAll('.ws-subtab')].map(t => t.textContent.trim()),
       activeSub: document.querySelector('.ws-subtab.active')?.textContent?.trim() ?? '',
       bodyLen: (document.querySelector('.ws-subbody')?.textContent ?? '').length,
-      hasError: document.body.innerText.includes('⚠️'),
+      hasError: !!document.querySelector('.ws-subbody .error'),
     })`));
   };
 
@@ -52,7 +52,8 @@ try {
   console.log('\n— 用例 Tab（嵌入 Cases + Scripts + Api + Coverage）—');
   {
     const cases = await openSub('用例', '用例');
-    check(cases.subTabs.length === 4, '用例 Tab 有 4 个子 Tab', JSON.stringify(cases.subTabs));
+    // 用例 / 脚本 / 接口面 / 覆盖矩阵 / PR 跟踪 = 5 个（PR 跟踪并入用例组后）
+    check(cases.subTabs.length === 5, '用例 Tab 有 5 个子 Tab', JSON.stringify(cases.subTabs));
     check(cases.activeSub?.includes('用例'), '默认激活「用例」', String(cases.activeSub));
     check(cases.bodyLen > 100, '★ 用例视图嵌入了真实内容', `${cases.bodyLen} 字符`);
 

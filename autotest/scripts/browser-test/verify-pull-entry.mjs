@@ -26,17 +26,31 @@ try {
   const evalJs = (expr) => session.evalJs(expr);
 
   await session.send('Page.navigate', { url: `${BASE}/#libraries` });
-  await sleep(3500);
+  await sleep(1200);
+  // 等左列表真的把库渲染出来：固定 sleep 在 CI/预览后端冷启动时会不够，
+  // 后面的断言会连锁失败（选不中库 → 头部为空 → 找不到按钮），看起来像功能坏了。
+  let listReady = false;
+  for (let i = 0; i < 60; i++) {
+    if (await evalJs(`document.querySelectorAll('.ws-item').length > 0`)) { listReady = true; break; }
+    await sleep(250);
+  }
+  check(listReady, '库列表已渲染');
+  if (!listReady) throw new Error('库列表未加载，后续断言无意义');
 
   // ---------- 1. 选中一个**已克隆**的库，让后面的拉取是快路径（pull 而非 clone） ----------
   console.log('— 选中 lottie_turbo（本地已克隆，pull --ff-only 秒回）—');
-  const picked = await evalJs(`(() => {
-    const items = [...document.querySelectorAll('.ws-item')];
-    const hit = items.find(n => (n.querySelector('.ws-item-name')?.textContent ?? '').includes('lottie_turbo'));
-    if (!hit) return false;
-    hit.click();
-    return true;
-  })()`);
+  let picked = false;
+  for (let i = 0; i < 40; i++) {
+    picked = await evalJs(`(() => {
+      const items = [...document.querySelectorAll('.ws-item')];
+      const hit = items.find(n => (n.querySelector('.ws-item-name')?.textContent ?? '').includes('lottie_turbo'));
+      if (!hit) return false;
+      hit.click();
+      return true;
+    })()`);
+    if (picked) break;
+    await sleep(250);
+  }
   check(picked, '左列表能选中 lottie_turbo');
   await sleep(1200);
 

@@ -24,20 +24,23 @@ const OUT = argOf('--out', '.test-results/ui-walk');
 const LAUNCH_PORT = args.includes('--launch') ? Number(argOf('--launch', '9222')) : null;
 const CONNECT_PORT = args.includes('--connect') ? Number(argOf('--connect', '9223')) : null;
 
-// 页面清单（key = hash，title = 顶栏面包屑应有标题，来自 App.tsx 的 TITLES）
+// 页面清单（key = hash，title = 顶栏面包屑应有标题，来自 App.tsx 的 TITLE_ZH）
+// R8 把「库管理 / 接口清单 / 覆盖矩阵 / 人工队列 / 测试用例 / 自动化脚本 / 归因分析」
+// 收进库工作区的二级子 Tab：hash 仍可访问，但会被 LEGACY_REDIRECT 弹回 #workspace，
+// 所以这些 key 的预期标题是「库工作区」——保留它们是为了验证老链接不白屏。
 const PAGES = [
   { key: 'home', title: '首页' },
   { key: 'tasks', title: '任务管理' },
-  { key: 'libraries', title: '库管理', mustContain: 'lottie_turbo' },
-  { key: 'api', title: '接口清单' },
-  { key: 'coverage', title: '覆盖矩阵' },
-  { key: 'human', title: '人工队列' },
+  { key: 'libraries', title: '库工作区', mustContain: 'lottie_turbo' },
+  { key: 'api', title: '库工作区' },
+  { key: 'coverage', title: '库工作区' },
+  { key: 'human', title: '库工作区' },
   { key: 'knowledge', title: '知识库' },
-  { key: 'cases', title: '测试用例' },
-  { key: 'scripts', title: '自动化脚本' },
+  { key: 'cases', title: '库工作区' },
+  { key: 'scripts', title: '库工作区' },
   { key: 'plans', title: '执行计划' },
   { key: 'analysis', title: '数据分析' },
-  { key: 'attribution', title: '归因分析' },
+  { key: 'attribution', title: '库工作区' },
   { key: 'debug', title: '调试会话' },
   { key: 'devices', title: '设备管理' },
   { key: 'prompts', title: 'Prompt 管理' },
@@ -133,7 +136,7 @@ async function main() {
     let crumb = '';
     const crumbDeadline = Date.now() + 6000;
     while (Date.now() < crumbDeadline) {
-      crumb = String(await session.evalJs(`document.querySelector('.topbar .crumb b')?.textContent || ''`)).trim();
+      crumb = String(await session.evalJs(`document.querySelector('.topbar .tb-crumb b')?.textContent || ''`)).trim();
       if (crumb === pg.title) break;
       await sleep(200);
     }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { EffectiveModelConfig, ModelConfig, ModelTestResult } from 'shared';
 import { api } from '../api';
+import { Icon, type IconName } from './Icon';
 
 const PROVIDERS = [
   { v: 'deepseek', l: 'DeepSeek (OpenAI 兼容)' },
@@ -16,10 +17,11 @@ const PROTOCOLS = [
   { v: 'anthropic', l: 'Anthropic 兼容（/v1/messages）' },
 ];
 
-const CFG_SECTIONS: Record<string, Array<{ key: string; label: string; type: 'text' | 'number' | 'bool' | 'json'; hint?: string }>> = {
-  general: [
-    { key: 'app.workspace', label: '工作区路径', type: 'text', hint: '三方库代码、仓库与脚本的存放目录' },
-  ],
+const CFG_SECTIONS: Record<
+  string,
+  Array<{ key: string; label: string; type: 'text' | 'number' | 'bool' | 'json'; hint?: string }>
+> = {
+  general: [{ key: 'app.workspace', label: '工作区路径', type: 'text', hint: '三方库代码、仓库与脚本的存放目录' }],
   agent: [
     { key: 'agent.defaultModel', label: '默认模型', type: 'text' },
     { key: 'agent.maxCasesPerTask', label: '单任务用例上限', type: 'number' },
@@ -40,7 +42,14 @@ const CFG_SECTIONS: Record<string, Array<{ key: string; label: string; type: 'te
   ],
 };
 
-interface FormState { name: string; provider: string; baseUrl: string; modelId: string; apiKey: string; protocol: string; }
+interface FormState {
+  name: string;
+  provider: string;
+  baseUrl: string;
+  modelId: string;
+  apiKey: string;
+  protocol: string;
+}
 const EMPTY: FormState = { name: '', provider: 'custom', baseUrl: '', modelId: '', apiKey: '', protocol: 'openai' };
 
 export default function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -54,9 +63,16 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
   const [cfg, setCfg] = useState<Record<string, string | number | boolean>>({});
 
   const load = useCallback(() => {
-    api.models().then(setModels).catch((e) => setMsg(String((e as Error).message)));
-    api.effectiveModel().then(setEffective).catch(() => setEffective(null));
-    api.settings()
+    api
+      .models()
+      .then(setModels)
+      .catch((e) => setMsg(String((e as Error).message)));
+    api
+      .effectiveModel()
+      .then(setEffective)
+      .catch(() => setEffective(null));
+    api
+      .settings()
       .then((rows) => {
         const m: Record<string, string | number | boolean> = {};
         for (const r of rows) if (r.value !== null) m[r.key] = r.value as string | number | boolean;
@@ -66,29 +82,46 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
   }, []);
 
   useEffect(() => {
-    if (open) { load(); setMsg(''); }
+    if (open) {
+      load();
+      setMsg('');
+    }
   }, [open, load]);
 
-  const sections: Array<{ key: string; icon: string; label: string }> = [
-    { key: 'general', icon: '⚙️', label: '通用' },
-    { key: 'models', icon: '◈', label: '模型' },
-    { key: 'agent', icon: '🤖', label: 'Agent 与任务' },
-    { key: 'data', icon: '🗄️', label: '数据与缓存' },
-    { key: 'device', icon: '📱', label: '设备与执行' },
-    { key: 'about', icon: 'ℹ️', label: '关于' },
+  const sections: Array<{ key: string; icon: IconName; label: string }> = [
+    { key: 'general', icon: 'sliders', label: '通用' },
+    { key: 'models', icon: 'box', label: '模型' },
+    { key: 'agent', icon: 'agents', label: 'Agent 与任务' },
+    { key: 'data', icon: 'layers', label: '数据与缓存' },
+    { key: 'device', icon: 'device', label: '设备与执行' },
+    { key: 'about', icon: 'book', label: '关于' },
   ];
   const titles: Record<string, string> = {
-    general: '通用', models: '模型', agent: 'Agent 与任务', data: '数据与缓存', device: '设备与执行', about: '关于',
+    general: '通用',
+    models: '模型',
+    agent: 'Agent 与任务',
+    data: '数据与缓存',
+    device: '设备与执行',
+    about: '关于',
   };
 
   const submitModel = async () => {
-    if (!form.name || !form.baseUrl || !form.modelId) { setMsg('名称 / Base URL / 模型 ID 必填'); return; }
+    if (!form.name || !form.baseUrl || !form.modelId) {
+      setMsg('名称 / Base URL / 模型 ID 必填');
+      return;
+    }
     try {
-      await api.addModel({ ...form, provider: form.provider as ModelConfig['provider'], protocol: form.protocol as ModelConfig['protocol'] });
+      await api.addModel({
+        ...form,
+        provider: form.provider as ModelConfig['provider'],
+        protocol: form.protocol as ModelConfig['protocol'],
+      });
       setForm(EMPTY);
       setMsg('模型已添加');
       load();
-    } catch (e) { setMsg((e as Error).message); }
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
   };
 
   const testModel = async (m: ModelConfig) => {
@@ -103,14 +136,26 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
   };
 
   const setDefault = async (m: ModelConfig) => {
-    try { await api.updateModel(m.id, { isDefault: true }); load(); } catch (e) { setMsg((e as Error).message); }
+    try {
+      await api.updateModel(m.id, { isDefault: true });
+      load();
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
   };
 
   const remove = async (m: ModelConfig) => {
-    try { await api.deleteModel(m.id); load(); } catch (e) { setMsg((e as Error).message); }
+    try {
+      await api.deleteModel(m.id);
+      load();
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
   };
 
-  const saveSection = async (fields: Array<{ key: string; label: string; type: 'text' | 'number' | 'bool' | 'json'; hint?: string }>) => {
+  const saveSection = async (
+    fields: Array<{ key: string; label: string; type: 'text' | 'number' | 'bool' | 'json'; hint?: string }>,
+  ) => {
     try {
       for (const f of fields) {
         let value = cfg[f.key];
@@ -128,177 +173,309 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
 
   return (
     <div className="s-overlay" style={{ display: open ? 'flex' : 'none' }}>
-      <div className="s-mask" onClick={onClose} />
+      {' '}
+      <div className="s-mask" onClick={onClose} />{' '}
       <div className="s-panel">
+        {' '}
         <nav className="s-nav">
-          <div className="s-navTitle">设置</div>
+          {' '}
+          <div className="s-navTitle">设置</div>{' '}
           <div className="s-navList">
+            {' '}
             {sections.map((s) => (
               <button
                 key={s.key}
                 className={`s-navCell ${sec === s.key ? 'active' : ''}`}
                 onClick={() => setSec(s.key)}
               >
-                <span className="s-navIcon">{s.icon}</span>
+                {' '}
+                <span className="s-navIcon">
+                  <Icon name={s.icon} size={14} />
+                </span>{' '}
                 {s.label}
               </button>
             ))}
-          </div>
-          <div className="s-navFoot">AutoTest 平台 · v0.1.0</div>
-        </nav>
+          </div>{' '}
+          <div className="s-navFoot">AutoTest 平台 · v0.1.0</div>{' '}
+        </nav>{' '}
         <div className="s-content">
+          {' '}
           <div className="s-header">
-            <div className="t">{titles[sec]}</div>
-            <button className="x" onClick={onClose}>✕</button>
-          </div>
+            {' '}
+            <div className="t">{titles[sec]}</div>{' '}
+            <button className="x" onClick={onClose}>
+              ✕
+            </button>{' '}
+          </div>{' '}
           <div className="s-options">
+            {' '}
             {sec === 'models' && (
               <div className="s-section">
-                <div className="s-title">模型</div>
-                <p className="s-intro">配置大模型服务。凭据状态点：绿 = 已配置可用，红 = 缺失。可自由添加自定义端点，支持 OpenAI 兼容与 Anthropic 兼容两种协议。</p>
+                {' '}
+                <div className="s-title">模型</div>{' '}
+                <p className="s-intro">
+                  配置大模型服务。凭据状态点：绿 = 已配置可用，红 = 缺失。可自由添加自定义端点，支持 OpenAI 兼容与
+                  Anthropic 兼容两种协议。
+                </p>{' '}
                 {msg && <p className="s-notice">{msg}</p>}
                 {effective && effective.source === 'env' && (
                   <p className="s-notice" style={{ color: 'var(--amber)' }}>
-                    ⚠️ 环境变量覆盖生效中：AUTOTEST_LLM_BASE_URL / AUTOTEST_LLM_MODEL 命中，当前首选为 {effective.modelId}（{effective.protocol}）。
+                    {' '}
+                    环境变量覆盖生效中：AUTOTEST_LLM_BASE_URL / AUTOTEST_LLM_MODEL 命中，当前首选为{' '}
+                    {effective.modelId}（{effective.protocol}）。
                     下面列表仅作备用候选，改这里不会改变首选；取消环境变量后恢复按列表顺序选择。
                   </p>
                 )}
                 {effective && effective.source === 'none' && (
                   <p className="s-notice" style={{ color: 'var(--red)' }}>
-                    ⚠️ 尚未配置任何可用模型：数据分析/归因在 LLM 不可用时会直接红色告警（不再降级为规则分析），请先在下面添加模型，或设置 AUTOTEST_LLM_BASE_URL / AUTOTEST_LLM_MODEL 环境变量。
+                    {' '}
+                    尚未配置任何可用模型：数据分析/归因在 LLM
+                    不可用时会直接红色告警（不再降级为规则分析），请先在下面添加模型，或设置 AUTOTEST_LLM_BASE_URL /
+                    AUTOTEST_LLM_MODEL 环境变量。
                   </p>
                 )}
                 <div className="s-rows">
+                  {' '}
                   {models.map((m) => (
                     <div key={m.id} className="s-rowCard">
+                      {' '}
                       <div className="s-rowHead">
+                        {' '}
                         {/* hasApiKey 是新后端的字段；兼容尚未重启的旧后端（那边 apiKey 是明文） */}
-                        <span className={`s-cred ${(m.hasApiKey ?? Boolean(m.apiKey)) ? 'ok' : 'miss'}`} />
-                        <span className="s-rowName">{m.name}</span>
-                        <span className="s-rowTag">{m.provider}</span>
-                        <span className="s-rowTag">{m.protocol ?? 'openai'}</span>
-                        {m.isDefault && <span className="s-rowTag" style={{ borderColor: 'var(--green)', color: 'var(--green)' }}>默认</span>}
+                        <span className={`s-cred ${(m.hasApiKey ?? Boolean(m.apiKey)) ? 'ok' : 'miss'}`} />{' '}
+                        <span className="s-rowName">{m.name}</span> <span className="s-rowTag">{m.provider}</span>{' '}
+                        <span className="s-rowTag">{m.protocol ?? 'openai'}</span>{' '}
+                        {m.isDefault && (
+                          <span className="s-rowTag" style={{ borderColor: 'var(--green)', color: 'var(--green)' }}>
+                            默认
+                          </span>
+                        )}
                         <span className="s-rowActions">
+                          {' '}
                           <button className="s-btn link" onClick={() => testModel(m)}>
+                            {' '}
                             {testing === m.id ? '⏳ 测试中…' : '测试连通性'}
-                          </button>
-                          {!m.isDefault && <button className="s-btn link" onClick={() => setDefault(m)}>设为默认</button>}
-                          {!m.isDefault && <button className="s-btn link" style={{ color: 'var(--red)' }} onClick={() => remove(m)}>删除</button>}
-                        </span>
-                      </div>
+                          </button>{' '}
+                          {!m.isDefault && (
+                            <button className="s-btn link" onClick={() => setDefault(m)}>
+                              设为默认
+                            </button>
+                          )}
+                          {!m.isDefault && (
+                            <button className="s-btn link" style={{ color: 'var(--red)' }} onClick={() => remove(m)}>
+                              删除
+                            </button>
+                          )}
+                        </span>{' '}
+                      </div>{' '}
                       <p className="s-rowDesc">
+                        {' '}
                         {m.baseUrl} · 模型 {m.modelId} · {m.protocol ?? 'openai'}
-                        {m.source === 'env' && <span style={{ marginLeft: 6, color: 'var(--amber)' }}>（环境变量覆盖，优先）</span>}
+                        {m.source === 'env' && (
+                          <span style={{ marginLeft: 6, color: 'var(--amber)' }}>（环境变量覆盖，优先）</span>
+                        )}
                         {testResults[m.id] && (
                           <span style={{ marginLeft: 8, color: testResults[m.id].ok ? 'var(--green)' : 'var(--red)' }}>
+                            {' '}
                             {testResults[m.id].ok ? '✓' : '✗'} {testResults[m.id].message}
                             {testResults[m.id].responsePreview ? ` · ${testResults[m.id].responsePreview}` : ''}
                           </span>
                         )}
-                      </p>
+                      </p>{' '}
                     </div>
                   ))}
-                </div>
+                </div>{' '}
                 <div className="s-editor" style={{ marginTop: 12 }}>
-                  <div className="s-title" style={{ fontSize: 14 }}>＋ 添加自定义模型</div>
+                  {' '}
+                  <div className="s-title" style={{ fontSize: 14 }}>
+                    ＋ 添加自定义模型
+                  </div>{' '}
                   <div className="s-field">
-                    <div className="fl"><div className="ft">名称</div></div>
-                    <input className="input" style={{ width: 220 }} placeholder="如 本地 GLM" value={form.name}
-                      onChange={(e) => setForm({ ...form, name: e.target.value })} />
-                  </div>
+                    {' '}
+                    <div className="fl">
+                      <div className="ft">名称</div>
+                    </div>{' '}
+                    <input
+                      className="input"
+                      style={{ width: 220 }}
+                      placeholder="如 本地 GLM"
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    />{' '}
+                  </div>{' '}
                   <div className="s-field">
-                    <div className="fl"><div className="ft">服务商</div></div>
-                    <select className="select" style={{ width: 220 }} value={form.provider}
-                      onChange={(e) => setForm({ ...form, provider: e.target.value })}>
-                      {PROVIDERS.map((p) => <option key={p.v} value={p.v}>{p.l}</option>)}
-                    </select>
-                  </div>
+                    {' '}
+                    <div className="fl">
+                      <div className="ft">服务商</div>
+                    </div>{' '}
+                    <select
+                      className="select"
+                      style={{ width: 220 }}
+                      value={form.provider}
+                      onChange={(e) => setForm({ ...form, provider: e.target.value })}
+                    >
+                      {' '}
+                      {PROVIDERS.map((p) => (
+                        <option key={p.v} value={p.v}>
+                          {p.l}
+                        </option>
+                      ))}
+                    </select>{' '}
+                  </div>{' '}
                   <div className="s-field">
-                    <div className="fl"><div className="ft">API Base URL</div></div>
-                    <input className="input mono" style={{ flex: 1 }} placeholder="https://api.deepseek.com/v1" value={form.baseUrl}
-                      onChange={(e) => setForm({ ...form, baseUrl: e.target.value })} />
-                  </div>
+                    {' '}
+                    <div className="fl">
+                      <div className="ft">API Base URL</div>
+                    </div>{' '}
+                    <input
+                      className="input mono"
+                      style={{ flex: 1 }}
+                      placeholder="https://api.deepseek.com/v1"
+                      value={form.baseUrl}
+                      onChange={(e) => setForm({ ...form, baseUrl: e.target.value })}
+                    />{' '}
+                  </div>{' '}
                   <div className="s-field">
-                    <div className="fl"><div className="ft">模型 ID</div></div>
-                    <input className="input mono" style={{ flex: 1 }} placeholder="deepseek-chat / glm-4-flash" value={form.modelId}
-                      onChange={(e) => setForm({ ...form, modelId: e.target.value })} />
-                  </div>
+                    {' '}
+                    <div className="fl">
+                      <div className="ft">模型 ID</div>
+                    </div>{' '}
+                    <input
+                      className="input mono"
+                      style={{ flex: 1 }}
+                      placeholder="deepseek-chat / glm-4-flash"
+                      value={form.modelId}
+                      onChange={(e) => setForm({ ...form, modelId: e.target.value })}
+                    />{' '}
+                  </div>{' '}
                   <div className="s-field">
-                    <div className="fl"><div className="ft">调用协议</div></div>
-                    <select className="select" style={{ width: 260 }} value={form.protocol}
-                      onChange={(e) => setForm({ ...form, protocol: e.target.value })}>
-                      {PROTOCOLS.map((p) => <option key={p.v} value={p.v}>{p.l}</option>)}
-                    </select>
-                  </div>
+                    {' '}
+                    <div className="fl">
+                      <div className="ft">调用协议</div>
+                    </div>{' '}
+                    <select
+                      className="select"
+                      style={{ width: 260 }}
+                      value={form.protocol}
+                      onChange={(e) => setForm({ ...form, protocol: e.target.value })}
+                    >
+                      {' '}
+                      {PROTOCOLS.map((p) => (
+                        <option key={p.v} value={p.v}>
+                          {p.l}
+                        </option>
+                      ))}
+                    </select>{' '}
+                  </div>{' '}
                   <div className="s-field">
-                    <div className="fl"><div className="ft">API Key</div></div>
-                    <input className="input mono" style={{ flex: 1 }} type="password" placeholder="sk-…（留空则未配置）" value={form.apiKey}
-                      onChange={(e) => setForm({ ...form, apiKey: e.target.value })} />
-                  </div>
+                    {' '}
+                    <div className="fl">
+                      <div className="ft">API Key</div>
+                    </div>{' '}
+                    <input
+                      className="input mono"
+                      style={{ flex: 1 }}
+                      type="password"
+                      placeholder="sk-…（留空则未配置）"
+                      value={form.apiKey}
+                      onChange={(e) => setForm({ ...form, apiKey: e.target.value })}
+                    />{' '}
+                  </div>{' '}
                   <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-                    <button className="s-btn primary" onClick={submitModel}>保存模型</button>
-                  </div>
-                </div>
+                    {' '}
+                    <button className="s-btn primary" onClick={submitModel}>
+                      保存模型
+                    </button>{' '}
+                  </div>{' '}
+                </div>{' '}
               </div>
             )}
-
             {(sec === 'general' || sec === 'agent' || sec === 'data' || sec === 'device') && (
               <div className="s-section">
-                <div className="s-title">{titles[sec]}</div>
-                <p className="s-intro">配置实时读写 settings 表，保存后立即生效。</p>
+                {' '}
+                <div className="s-title">{titles[sec]}</div>{' '}
+                <p className="s-intro">配置实时读写 settings 表，保存后立即生效。</p>{' '}
                 <div className="s-rows">
+                  {' '}
                   {(CFG_SECTIONS[sec] ?? []).map((f) => (
                     <div key={f.key} className="s-rowCard">
+                      {' '}
                       <div className="s-field">
+                        {' '}
                         <div className="fl">
-                          <div className="ft">{f.label}</div>
-                          <div className="fd">{f.hint ?? f.key}</div>
-                        </div>
+                          {' '}
+                          <div className="ft">{f.label}</div> <div className="fd">{f.hint ?? f.key}</div>{' '}
+                        </div>{' '}
                         {f.type === 'bool' ? (
-                          <select className="select" style={{ width: 120 }} value={cfg[f.key] === true ? 'true' : 'false'}
-                            onChange={(e) => setCfg((v) => ({ ...v, [f.key]: e.target.value === 'true' }))}>
-                            <option value="true">开启</option>
-                            <option value="false">关闭</option>
+                          <select
+                            className="select"
+                            style={{ width: 120 }}
+                            value={cfg[f.key] === true ? 'true' : 'false'}
+                            onChange={(e) => setCfg((v) => ({ ...v, [f.key]: e.target.value === 'true' }))}
+                          >
+                            {' '}
+                            <option value="true">开启</option> <option value="false">关闭</option>{' '}
                           </select>
                         ) : f.type === 'json' ? (
-                          <input className="input mono" style={{ width: 300 }} placeholder={f.hint} value={String(cfg[f.key] ?? '')}
-                            onChange={(e) => setCfg((v) => ({ ...v, [f.key]: e.target.value }))} />
-                        ) : (
-                          <input className="input" style={{ width: f.type === 'number' ? 140 : 260 }} type={f.type === 'number' ? 'number' : 'text'}
+                          <input
+                            className="input mono"
+                            style={{ width: 300 }}
+                            placeholder={f.hint}
                             value={String(cfg[f.key] ?? '')}
-                            onChange={(e) => setCfg((v) => ({ ...v, [f.key]: f.type === 'number' ? Number(e.target.value) : e.target.value }))} />
+                            onChange={(e) => setCfg((v) => ({ ...v, [f.key]: e.target.value }))}
+                          />
+                        ) : (
+                          <input
+                            className="input"
+                            style={{ width: f.type === 'number' ? 140 : 260 }}
+                            type={f.type === 'number' ? 'number' : 'text'}
+                            value={String(cfg[f.key] ?? '')}
+                            onChange={(e) =>
+                              setCfg((v) => ({
+                                ...v,
+                                [f.key]: f.type === 'number' ? Number(e.target.value) : e.target.value,
+                              }))
+                            }
+                          />
                         )}
-                      </div>
+                      </div>{' '}
                     </div>
                   ))}
-                </div>
+                </div>{' '}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
-                  <button className="s-btn primary" onClick={() => void saveSection(CFG_SECTIONS[sec] ?? [])}>保存 {titles[sec]}配置</button>
-                </div>
+                  {' '}
+                  <button className="s-btn primary" onClick={() => void saveSection(CFG_SECTIONS[sec] ?? [])}>
+                    保存 {titles[sec]}配置
+                  </button>{' '}
+                </div>{' '}
               </div>
             )}
-
             {sec === 'about' && (
               <div className="s-section">
-                <div className="s-title">关于</div>
-                <p className="s-intro">AutoTest 平台 — 鸿蒙三方库自动化测试平台。</p>
+                {' '}
+                <div className="s-title">关于</div>{' '}
+                <p className="s-intro">AutoTest 平台 — 鸿蒙三方库自动化测试平台。</p>{' '}
                 <div className="s-rows">
+                  {' '}
                   <div className="s-rowCard">
+                    {' '}
                     <div className="s-rowHead">
-                      <span className="s-rowName">AutoTest 平台</span>
-                      <span className="s-rowTag">v0.1.0</span>
-                    </div>
+                      {' '}
+                      <span className="s-rowName">AutoTest 平台</span> <span className="s-rowTag">v0.1.0</span>{' '}
+                    </div>{' '}
                     <p className="s-rowDesc">
+                      {' '}
                       架构：围绕 DeepSeek Harness 架构理念二次开发 · 独立 Web 应用
-                      <br />功能：AI 用例生成与版本化维护 · 执行计划 · 数据分析 · 多粒度归因 · 调试会话 · 设备管理
-                    </p>
-                  </div>
-                </div>
+                      <br />
+                      功能：AI 用例生成与版本化维护 · 执行计划 · 数据分析 · 多粒度归因 · 调试会话 · 设备管理
+                    </p>{' '}
+                  </div>{' '}
+                </div>{' '}
               </div>
             )}
-          </div>
-        </div>
-      </div>
+          </div>{' '}
+        </div>{' '}
+      </div>{' '}
     </div>
   );
 }

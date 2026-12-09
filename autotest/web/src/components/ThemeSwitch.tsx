@@ -3,6 +3,7 @@ import {
   ACCENT_PRESETS, MODE_LABEL, applyTheme, loadTheme, nextAccent, toggleMode,
   type ThemeAccent, type ThemeMode,
 } from '../theme';
+import { Icon, type IconName } from './Icon';
 
 /**
  * 主题切换控件（顶栏）：图标按钮 + 浮层。
@@ -40,24 +41,36 @@ export default function ThemeSwitch() {
     });
   };
 
-  const icon = theme.mode === 'light' ? '☀️' : theme.mode === 'dark' ? '🌙' : '🌓';
+  const icon: IconName = theme.mode === 'light' ? 'sun' : theme.mode === 'dark' ? 'moon' : 'palette';
+
+  // 底部状态行：两个「跟随宿主」叠在一起会读成「跟随宿主 · 跟随宿主」，没有信息量。
+  // 拆成「模式 + 主题色」，两者都自动时合并成一句。
+  const accentLabel = ACCENT_PRESETS.find((a) => a.key === theme.accent)?.label ?? theme.accent;
+  const currentLabel = theme.mode === 'auto' && theme.accent === 'auto'
+    ? '完全跟随宿主'
+    : theme.accent === 'auto'
+      ? `${MODE_LABEL[theme.mode]} · 主题色跟随宿主`
+      : `${MODE_LABEL[theme.mode]} · ${accentLabel}`;
 
   return (
     <div style={{ position: 'relative' }} ref={wrapRef}>
-      <button
-        type="button"
-        className="theme-btn"
-        title={`主题：${MODE_LABEL[theme.mode]}（单击切换深浅，长按/右键打开面板）`}
-        onClick={() => update({ mode: toggleMode(theme.mode) })}
-        onContextMenu={(e) => { e.preventDefault(); setOpen((v) => !v); }}
-      >{icon}</button>
-      <button
-        type="button"
-        className="theme-btn"
-        style={{ marginLeft: 6, fontSize: 12 }}
-        title="主题设置（模式 / 主题色）"
-        onClick={() => setOpen((v) => !v)}
-      >🎨</button>
+      <div className="theme-cluster">
+        <button
+          type="button"
+          className="theme-btn"
+          title={`主题：${MODE_LABEL[theme.mode]}（单击切换深浅，右键打开面板）`}
+          aria-label={`主题：${MODE_LABEL[theme.mode]}`}
+          onClick={() => update({ mode: toggleMode(theme.mode) })}
+          onContextMenu={(e) => { e.preventDefault(); setOpen((v) => !v); }}
+        ><Icon name={icon} size={15} /></button>
+        <button
+          type="button"
+          className="theme-btn"
+          title="主题设置（模式 / 主题色）"
+          aria-label="主题设置"
+          onClick={() => setOpen((v) => !v)}
+        ><Icon name="palette" size={15} /></button>
+      </div>
 
       {open && (
         <div className="theme-pop" role="dialog" aria-label="主题设置">
@@ -79,12 +92,14 @@ export default function ThemeSwitch() {
                 className={`theme-swatch ${theme.accent === a.key ? 'on' : ''}`}
                 style={{ background: a.color }}
                 title={a.label}
+                aria-label={`主题色：${a.label}`}
+                aria-pressed={theme.accent === a.key}
                 onClick={() => update({ accent: a.key })}
               />
             ))}
           </div>
           <div className="theme-pop-title" style={{ marginTop: 10, marginBottom: 0 }}>
-            当前：{MODE_LABEL[theme.mode]} · {ACCENT_PRESETS.find((a) => a.key === theme.accent)?.label ?? theme.accent}
+            当前：{currentLabel}
           </div>
         </div>
       )}

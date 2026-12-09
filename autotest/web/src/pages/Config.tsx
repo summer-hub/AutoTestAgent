@@ -3,6 +3,7 @@ import SettingsPage from '../views/Settings';
 import PromptsPage from '../views/Prompts';
 import AgentBindingsPage from '../views/AgentBindings';
 import AnalysisPage from '../views/Analysis';
+import { Icon, type IconName } from '../components/Icon';
 
 /**
  * 配置页（R8 Phase 2c）—— 平台配置与跨库分析的统一入口。
@@ -13,11 +14,11 @@ import AnalysisPage from '../views/Analysis';
  */
 type Tab = 'settings' | 'prompts' | 'agents' | 'analysis';
 
-const TABS: Array<{ key: Tab; label: string; icon: string }> = [
-  { key: 'settings', label: '系统设置', icon: '⚙️' },
-  { key: 'prompts', label: 'Prompt', icon: '🧠' },
-  { key: 'agents', label: 'Agent 绑定', icon: '🔗' },
-  { key: 'analysis', label: '数据分析', icon: '📊' },
+const TABS: Array<{ key: Tab; label: string; icon: IconName }> = [
+  { key: 'settings', label: '系统设置', icon: 'settings' },
+  { key: 'prompts', label: 'Prompt', icon: 'prompt' },
+  { key: 'agents', label: 'Agent 绑定', icon: 'agents' },
+  { key: 'analysis', label: '数据分析', icon: 'chart' },
 ];
 
 export default function ConfigPage() {
@@ -39,15 +40,17 @@ export default function ConfigPage() {
             className={`ws-tab ${tab === t.key ? 'active' : ''}`}
             onClick={() => setTab(t.key)}
           >
-            <span className="ico">{t.icon}</span>{t.label}
+            <span className="ico"><Icon name={t.icon} size={15} /></span>{t.label}
           </button>
         ))}
       </div>
 
-      {tab === 'settings' && <SettingsPage />}
-      {tab === 'prompts' && <PromptsPage />}
-      {tab === 'agents' && <AgentBindingsPage />}
-      {tab === 'analysis' && <AnalysisPage />}
+      <div className="page-tab-body">
+        {tab === 'settings' && <SettingsPage />}
+        {tab === 'prompts' && <PromptsPage />}
+        {tab === 'agents' && <AgentBindingsPage />}
+        {tab === 'analysis' && <AnalysisPage />}
+      </div>
     </>
   );
 }

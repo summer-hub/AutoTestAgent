@@ -1,20 +1,21 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Baseline, Library, Plan, TestCase } from 'shared';
 import { api } from '../api';
+import { Icon, type IconName } from '../components/Icon';
 
-const TYPE_OPTIONS: Array<{ v: string; icon: string; label: string; desc: string }> = [
-  { v: 'immediate', icon: '⚡', label: '立即执行', desc: '创建后马上执行' },
-  { v: 'scheduled', icon: '🕐', label: '定时执行', desc: 'Cron 表达式周期执行' },
-  { v: 'single', icon: '🎯', label: '单独执行', desc: '单个用例 / 单个库' },
-  { v: 'batch', icon: '📦', label: '批量执行', desc: '多个用例 / 多个库' },
-  { v: 'full', icon: '🌐', label: '全量执行', desc: '全部库用例（按系统配置抽样执行）' },
+const TYPE_OPTIONS: Array<{ v: string; icon: IconName; label: string; desc: string }> = [
+  { v: 'immediate', icon: 'bolt', label: '立即执行', desc: '创建后马上执行' },
+  { v: 'scheduled', icon: 'calendar', label: '定时执行', desc: 'Cron 表达式周期执行' },
+  { v: 'single', icon: 'flag', label: '单独执行', desc: '单个用例 / 单个库' },
+  { v: 'batch', icon: 'box', label: '批量执行', desc: '多个用例 / 多个库' },
+  { v: 'full', icon: 'grid', label: '全量执行', desc: '全部库用例（按系统配置抽样执行）' },
 ];
 
 /** B1：基线模式选项（设计 §11.5）。pr 需要 B4 的 PR 同步，暂不可选但透出存在。 */
-const BASELINE_MODES: Array<{ v: 'latest' | 'fixed' | 'pr'; icon: string; label: string; desc: string; disabled?: boolean }> = [
-  { v: 'latest', icon: '📌', label: '最新可用', desc: '运行时取库最新基线；没有则按当前 HEAD 自动创建' },
-  { v: 'fixed', icon: '🔒', label: '固定基线', desc: '每次都跑同一份代码（可复现回归）' },
-  { v: 'pr', icon: '🔀', label: 'PR 合入基线', desc: '按 PR 合入提交建基线（需 PR 同步，暂未开放）', disabled: true },
+const BASELINE_MODES: Array<{ v: 'latest' | 'fixed' | 'pr'; icon: IconName; label: string; desc: string; disabled?: boolean }> = [
+  { v: 'latest', icon: 'refresh', label: '最新可用', desc: '运行时取库最新基线；没有则按当前 HEAD 自动创建' },
+  { v: 'fixed', icon: 'lock', label: '固定基线', desc: '每次都跑同一份代码（可复现回归）' },
+  { v: 'pr', icon: 'branch', label: 'PR 合入基线', desc: '按 PR 合入提交建基线（需 PR 同步，暂未开放）', disabled: true },
 ];
 
 const TYPE_TAG: Record<string, string> = { immediate: 'amber', scheduled: 'blue', single: 'green', batch: 'cyan', full: 'purple' };
@@ -140,15 +141,17 @@ export default function PlansPage() {
 
   return (
     <>
-      <div className="page-title">执行计划</div>
-      <div className="page-desc">严格真机执行绑定脚本：直接运行用例绑定的 Python/Hypium 自动化脚本，未绑定脚本的用例自动跳过；设备未连接时计划失败并提示原因</div>
-
-      {error && <div className="error">⚠️ {error}</div>}
-
-      <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
-        <div style={{ flex: 1 }} />
-        <button className="btn primary" onClick={() => setModal(true)}>＋ 新建执行计划</button>
+      <div className="page-head">
+        <div className="page-head-main">
+          <div className="page-title">执行计划</div>
+          <div className="page-desc">严格真机执行绑定脚本：直接运行用例绑定的 Python/Hypium 自动化脚本，未绑定脚本的用例自动跳过；设备未连接时计划失败并提示原因</div>
+        </div>
+        <div className="page-head-actions">
+          <button className="btn primary" onClick={() => setModal(true)}>＋ 新建执行计划</button>
+        </div>
       </div>
+
+      {error && <div className="error">{error}</div>}
 
       {plans.length === 0 ? (
         <div className="card"><div className="loading">暂无执行计划</div></div>
@@ -203,7 +206,7 @@ export default function PlansPage() {
 
       {modal && (
         <div className="drawer-mask show" onClick={(e) => { if (e.target === e.currentTarget) setModal(false); }}>
-          <div className="drawer" style={{ width: 600 }}>
+          <div className="drawer" style={{ width: 720 }}>
             <div className="drawer-h">
               <span style={{ fontWeight: 600, fontSize: 14.5 }}>新建执行计划</span>
               <span className="x" onClick={() => setModal(false)}>✕</span>
@@ -222,7 +225,9 @@ export default function PlansPage() {
                       style={{ border: `1px solid ${form.type === t.v ? 'var(--accent)' : 'var(--border2)'}`, background: form.type === t.v ? 'var(--accent-dim)' : 'transparent', borderRadius: 9, padding: '10px 12px', cursor: 'pointer' }}
                       onClick={() => setForm({ ...form, type: t.v })}
                     >
-                      <div style={{ fontWeight: 600, fontSize: 12.3 }}>{t.icon} {t.label}</div>
+                      <div style={{ fontWeight: 600, fontSize: 12.3, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Icon name={t.icon} size={13} />{t.label}
+                      </div>
                       <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 3 }}>{t.desc}</div>
                     </div>
                   ))}
@@ -247,7 +252,7 @@ export default function PlansPage() {
                 <div className="s-field" style={{ marginBottom: 12, alignItems: 'flex-start' }}>
                   <div className="fl"><div className="ft">指定用例（可跨库多选）</div></div>
                   <div style={{ flex: 1 }}>
-                    <button className="btn sm" onClick={openPicker}>☑ 选择用例{selCases.size > 0 ? `（已选 ${selCases.size} 条）` : ''}</button>
+                    <button className="btn sm" onClick={openPicker}>选择用例{selCases.size > 0 ? `（已选 ${selCases.size} 条）` : ''}</button>
                     {selCases.size > 0 && (
                       <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 140, overflowY: 'auto' }}>
                         {[...selCases.entries()].map(([id, c]) => (
@@ -288,7 +293,9 @@ export default function PlansPage() {
                         }}
                         onClick={() => { if (!m.disabled) setForm({ ...form, baselineMode: m.v, baselineId: 0 }); }}
                       >
-                        <div style={{ fontWeight: 600, fontSize: 12.2 }}>{m.icon} {m.label}</div>
+                        <div style={{ fontWeight: 600, fontSize: 12.2, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <Icon name={m.icon} size={13} />{m.label}
+                        </div>
                         <div style={{ fontSize: 10.8, color: 'var(--text3)', marginTop: 3 }}>{m.disabled ? '（暂未开放）' : m.desc}</div>
                       </div>
                     ))}

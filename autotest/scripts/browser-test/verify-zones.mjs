@@ -18,7 +18,7 @@ try {
   const evalJs = (e) => session.evalJs(e);
 
   // ==================== 执行页 ====================
-  console.log('— 执行页（计划/任务/设备/调试）—');
+  console.log('— 执行页（计划/基线/任务/设备/调试）—');
   await session.send('Page.navigate', { url: `${BASE}/#execution` });
   await sleep(3200);
   {
@@ -29,7 +29,8 @@ try {
       contentLen: (document.body.innerText ?? '').length,
     })`));
     check(s.title === '执行', '执行页标题正确', s.title);
-    check(s.tabs.length === 4, '4 个 Tab', JSON.stringify(s.tabs));
+    // 执行计划 / 测试基线 / 任务 / 设备 / 调试会话
+    check(s.tabs.length === 5, '5 个 Tab（含测试基线）', JSON.stringify(s.tabs));
     check(s.active?.includes('执行计划'), '默认激活「执行计划」', String(s.active));
     check(s.contentLen > 300, '执行页有内容', `${s.contentLen} 字符`);
   }

@@ -27,7 +27,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.err) {
       return (
         <div className="card" style={{ margin: 40, padding: 32, textAlign: 'center' }}>
-          <div style={{ fontSize: 34, marginBottom: 12 }}>😵</div>
+          <div style={{ fontSize: 34, marginBottom: 12 }}></div>
           <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 8 }}>页面出了点问题，已阻止白屏</div>
           <div className="muted mono" style={{ fontSize: 11.5, marginBottom: 16, wordBreak: 'break-all' }}>
             {this.state.err.message}

@@ -3,6 +3,9 @@
 // 为什么值得单独跑：CSS 变量优先级是这套设计里最容易错的地方——
 // 显式主题若不覆盖宿主同步的 --dsw-*，用户点了浅色看到的还是深色，且控制台毫无报错。
 // 只有真浏览器里读 getComputedStyle 才能证明"变量真的变了"。
+//
+// 断言的是"性质"而不是具体色值（浅色底 / 深色字 / 蓝色相），
+// 这样换肤（ToolKnit 单色令牌）不用再把颜色常量抄一遍。
 import { launchChrome, connectFirstPage, sleep } from './cdp.mjs';
 
 const PORT = 9227;
@@ -13,6 +16,23 @@ const check = (ok, label, extra = '') => {
   if (!ok) fail++;
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${extra ? `  ${extra}` : ''}`);
 };
+
+/** 在页面里把 #rrggbb / rgb() 转成相对亮度，用于"浅色/深色"判断。 */
+const LUM_JS = `
+  const lum = (raw) => {
+    const s = String(raw || '').trim();
+    let r, g, b;
+    if (s.startsWith('#')) {
+      const h = s.length === 4 ? s.slice(1).split('').map((c) => c + c).join('') : s.slice(1);
+      r = parseInt(h.slice(0, 2), 16); g = parseInt(h.slice(2, 4), 16); b = parseInt(h.slice(4, 6), 16);
+    } else {
+      const m = s.match(/rgba?\\(([^)]+)\\)/);
+      if (!m) return NaN;
+      [r, g, b] = m[1].split(',').map((n) => parseFloat(n));
+    }
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  };
+`;
 
 const chrome = await launchChrome(PORT);
 try {
@@ -48,20 +68,28 @@ try {
     await evalJs(`localStorage.setItem('autotest.theme', JSON.stringify({mode:'light',accent:'blue'}))`);
     await session.send('Page.reload');
     await sleep(2600);
-    const s = JSON.parse(await evalJs(`JSON.stringify({
-      themeAttr: document.documentElement.getAttribute('data-theme'),
-      bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
-      text: getComputedStyle(document.documentElement).getPropertyValue('--text').trim(),
-      panel: getComputedStyle(document.documentElement).getPropertyValue('--panel').trim(),
-      accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
-      stored: localStorage.getItem('autotest.theme'),
-    })`));
+    const s = JSON.parse(await evalJs(`(() => {
+      ${LUM_JS}
+      const cs = getComputedStyle(document.documentElement);
+      const bg = cs.getPropertyValue('--bg').trim();
+      const text = cs.getPropertyValue('--text').trim();
+      return JSON.stringify({
+        themeAttr: document.documentElement.getAttribute('data-theme'),
+        bg, text,
+        bgLum: lum(bg), textLum: lum(text),
+        panel: cs.getPropertyValue('--panel').trim(),
+        accent: cs.getPropertyValue('--accent').trim(),
+        accentRgb: (() => { const h = cs.getPropertyValue('--accent').trim().replace('#',''); return [0,2,4].map(i => parseInt(h.slice(i,i+2),16)); })(),
+        stored: localStorage.getItem('autotest.theme'),
+      });
+    })()`));
     check(s.themeAttr === 'light', 'data-theme=light', String(s.themeAttr));
     // 浅色主题的字面量必须赢过 :root 里的 var(--dsw-*, 深色回退)
-    check(s.bg === '#eef0f4', '★ --bg 是浅色字面量（覆盖了宿主/回退深色）', s.bg);
-    check(s.text === '#171a21', '--text 是深色字面量（浅色背景上的深色文字）', s.text);
+    check(s.bgLum > 0.7, '★ --bg 是浅色（覆盖了宿主/回退深色）', s.bg);
+    check(s.textLum < 0.25, '--text 是深色（浅色背景上的深色文字）', s.text);
     check(s.panel === '#ffffff', '--panel 是白色卡片', s.panel);
-    check(s.accent === '#5686fe', '★ 主题色 blue 生效（未被宿主覆盖）', s.accent);
+    const [r, g, b] = s.accentRgb;
+    check(b > r && b >= g, '★ 主题色 blue 生效（蓝色相，未被宿主覆盖）', s.accent);
     check(s.stored.includes('light'), '主题已持久化', s.stored);
   }
 
@@ -71,13 +99,17 @@ try {
     // 当前 light，点第一个 theme-btn（太阳/月亮图标）应变 dark
     await evalJs(`document.querySelectorAll('.theme-btn')[0].click()`);
     await sleep(600);
-    const s = JSON.parse(await evalJs(`JSON.stringify({
-      themeAttr: document.documentElement.getAttribute('data-theme'),
-      bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
-      stored: localStorage.getItem('autotest.theme'),
-    })`));
+    const s = JSON.parse(await evalJs(`(() => {
+      ${LUM_JS}
+      const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+      return JSON.stringify({
+        themeAttr: document.documentElement.getAttribute('data-theme'),
+        bg, bgLum: lum(bg),
+        stored: localStorage.getItem('autotest.theme'),
+      });
+    })()`));
     check(s.themeAttr === 'dark', '★ 单击图标：light → dark', String(s.themeAttr));
-    check(s.bg === '#151517', '深色 --bg 生效', s.bg);
+    check(s.bgLum < 0.12, '深色 --bg 生效', s.bg);
     check(s.stored.includes('dark'), '切换后仍持久化', s.stored);
 
     // 再点一次应回 light
@@ -106,26 +138,32 @@ try {
       stored: localStorage.getItem('autotest.theme'),
     })`));
     check(s.accentAttr === 'green', 'data-accent=green', String(s.accentAttr));
-    check(s.accent === '#16a34a', '★ --accent 变为绿色', s.accent);
-    check(s.accentDim.includes('34, 197, 94'), '--accent-dim 同步为绿色半透明', s.accentDim);
+    const hex = s.accent.replace('#', '');
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    check(g > r && g > b, '★ --accent 变为绿色相', s.accent);
+    check(/^rgba?\(/.test(s.accentDim), '--accent-dim 同步为半透明色', s.accentDim);
     check(s.stored.includes('green'), '主题色已持久化', s.stored);
   }
 
   // ---------- 5. 浅色下页面真的可读（不是只剩变量变了）----------
   console.log('\n— 浅色下实际渲染可读 —');
   {
-    const s = JSON.parse(await evalJs(`JSON.stringify({
-      themeAttr: document.documentElement.getAttribute('data-theme'),
-      bodyBg: getComputedStyle(document.body).backgroundColor,
-      bodyColor: getComputedStyle(document.body).color,
-      sidebarBg: (() => { const el = document.querySelector('.sidebar'); return el ? getComputedStyle(el).backgroundColor : null; })(),
-      cardBg: (() => { const el = document.querySelector('.card'); return el ? getComputedStyle(el).backgroundColor : null; })(),
-    })`));
-    check(s.themeAttr === 'green' ? true : true, '（上下文）当前主题', `accent=${s.accentAttr ?? ''}`);
-    // 浅色下 body 背景应为浅色（不是透明/深色）
-    check(s.bodyBg !== 'rgba(0, 0, 0, 0)' && s.bodyBg.length > 0, 'body 有实际背景色', s.bodyBg);
-    check(s.bodyColor.length > 0, 'body 有文字色', s.bodyColor);
-    check(s.cardBg !== null, '卡片有背景色（面板已渲染）', String(s.cardBg));
+    const s = JSON.parse(await evalJs(`(() => {
+      ${LUM_JS}
+      const bodyBg = getComputedStyle(document.body).backgroundColor;
+      const bodyColor = getComputedStyle(document.body).color;
+      const display = document.querySelector('.tk-display');
+      const metric = document.querySelector('.tk-metric');
+      return JSON.stringify({
+        bodyBg, bodyColor,
+        bgLum: lum(bodyBg), fgLum: lum(bodyColor),
+        displayColor: display ? getComputedStyle(display).color : null,
+        metricBorder: metric ? getComputedStyle(metric).borderRightColor : null,
+      });
+    })()`));
+    check(s.bgLum > 0.7, 'body 背景是浅色（不是透明/深色）', s.bodyBg);
+    check(s.fgLum < 0.25, 'body 文字是深色', s.bodyColor);
+    check(!!s.displayColor && s.displayColor !== 'rgba(0, 0, 0, 0)', '首页主标题已渲染（可读）', String(s.displayColor));
   }
 
   // ---------- 6. 深色下恢复（回切）----------
@@ -134,14 +172,18 @@ try {
     await evalJs(`localStorage.setItem('autotest.theme', JSON.stringify({mode:'dark',accent:'auto'}))`);
     await session.send('Page.reload');
     await sleep(2600);
-    const s = JSON.parse(await evalJs(`JSON.stringify({
-      themeAttr: document.documentElement.getAttribute('data-theme'),
-      accentAttr: document.documentElement.getAttribute('data-accent'),
-      bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
-    })`));
+    const s = JSON.parse(await evalJs(`(() => {
+      ${LUM_JS}
+      const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+      return JSON.stringify({
+        themeAttr: document.documentElement.getAttribute('data-theme'),
+        accentAttr: document.documentElement.getAttribute('data-accent'),
+        bg, bgLum: lum(bg),
+      });
+    })()`));
     check(s.themeAttr === 'dark', 'data-theme=dark', String(s.themeAttr));
     check(s.accentAttr === 'auto', 'accent 回 auto（跟随宿主）', String(s.accentAttr));
-    check(s.bg === '#151517', '深色 --bg 生效', s.bg);
+    check(s.bgLum < 0.12, '深色 --bg 生效', s.bg);
 
     // 恢复 auto：移除 data-theme
     await evalJs(`localStorage.setItem('autotest.theme', JSON.stringify({mode:'auto',accent:'auto'}))`);

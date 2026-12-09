@@ -119,15 +119,15 @@ export default function RepoBrowser({ mode, taskType, targetLibId, initialTab, o
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
           <span style={{ fontSize: 15, fontWeight: 600 }}>
-            {mode === 'input' ? (taskType === 'update_repo' ? '🔄 更新仓库代码' : '📦 拉取仓库代码') : '📁 仓库本地目录'}
+            {mode === 'input' ? (taskType === 'update_repo' ? '更新仓库代码' : '拉取仓库代码') : '仓库本地目录'}
           </span>
           <span className="muted" style={{ fontSize: 12 }}>
             {mode === 'input' ? '输入仓库地址，系统将 clone/pull 到服务器工作区' : tab === 'scripts' ? '用例转自动化脚本的落盘目录（workspace/scripts/）' : '服务器工作区 repos/ 下的三方库代码'}
           </span>
           {mode === 'browse' && (
             <div style={{ display: 'flex', gap: 4, marginLeft: 10 }}>
-              <button className={`btn sm ${tab === 'repos' ? 'primary' : ''}`} onClick={() => switchTab('repos')}>📦 仓库代码</button>
-              <button className={`btn sm ${tab === 'scripts' ? 'primary' : ''}`} onClick={() => switchTab('scripts')}>🤖 自动化脚本</button>
+              <button className={`btn sm ${tab === 'repos' ? 'primary' : ''}`} onClick={() => switchTab('repos')}>仓库代码</button>
+              <button className={`btn sm ${tab === 'scripts' ? 'primary' : ''}`} onClick={() => switchTab('scripts')}>自动化脚本</button>
             </div>
           )}
           <div style={{ flex: 1 }} />
@@ -144,7 +144,7 @@ export default function RepoBrowser({ mode, taskType, targetLibId, initialTab, o
               onChange={(e) => setUrl(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') void submit(); }}
             />
-            {err && <div className="error" style={{ marginBottom: 0 }}>⚠️ {err}</div>}
+            {err && <div className="error" style={{ marginBottom: 0 }}>{err}</div>}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
               <button className="btn" onClick={onClose}>取消</button>
               <button className="btn primary" disabled={creating} onClick={() => void submit()}>
@@ -171,7 +171,7 @@ export default function RepoBrowser({ mode, taskType, targetLibId, initialTab, o
                     color: cur?.id === r.id ? 'var(--accent2)' : 'var(--text2)', fontSize: 12.5,
                   }}
                 >
-                  <span>📦</span>
+                  <span></span>
                   <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
                   <span className={`tag ${r.exists ? 'green' : 'gray'}`} style={{ fontSize: 10 }}>
                     {tab === 'scripts' ? (r.exists ? `${r.fileCount ?? 0} 个脚本` : '无脚本') : (r.exists ? '已拉取' : '未拉取')}
@@ -208,12 +208,12 @@ export default function RepoBrowser({ mode, taskType, targetLibId, initialTab, o
                 )}
               </div>
               <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 8 }}>
-                {err && <div className="error" style={{ margin: 8 }}>⚠️ {err}</div>}
+                {err && <div className="error" style={{ margin: 8 }}>{err}</div>}
                 {busy && <div className="loading">加载中…</div>}
                 {!busy && file && (
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px' }}>
-                      <span className="mono" style={{ fontSize: 12.5 }}>📄 {file.name}</span>
+                      <span className="mono" style={{ fontSize: 12.5 }}>{file.name}</span>
                       {file.truncated && <span className="tag amber">已截断（&gt;256KB 仅预览头部）</span>}
                       <div style={{ flex: 1 }} />
                       <span className="link" onClick={() => setFile(null)}>← 返回目录</span>
@@ -230,7 +230,7 @@ export default function RepoBrowser({ mode, taskType, targetLibId, initialTab, o
                     <tbody>
                       {entries.map((e) => (
                         <tr key={e.name} onClick={() => openEntry(e)} style={{ cursor: 'pointer' }}>
-                          <td style={{ width: 30 }}>{e.type === 'dir' ? '📁' : '📄'}</td>
+                          <td style={{ width: 30 }}>{e.type === 'dir' ? '' : ''}</td>
                           <td className="mono">{e.name}</td>
                           <td style={{ width: 90, textAlign: 'right' }} className="muted">{e.type === 'dir' ? '—' : fmtSize(e.size)}</td>
                           <td style={{ width: 150, textAlign: 'right' }} className="muted">{new Date(e.mtime).toLocaleString('zh-CN', { hour12: false })}</td>

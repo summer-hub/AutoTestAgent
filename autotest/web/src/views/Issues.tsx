@@ -185,7 +185,7 @@ export default function IssuePage({ fixedLibraryId }: { fixedLibraryId?: number 
         <button className="btn sm" onClick={load}>刷新</button>
       </div>
 
-      {error && <div className="error">⚠️ {error}</div>}
+      {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
 
       <div style={{ display: 'flex', gap: 12, marginTop: 12, alignItems: 'flex-start' }}>
@@ -214,7 +214,7 @@ export default function IssuePage({ fixedLibraryId }: { fixedLibraryId?: number 
                   // 遗留降级产物：不能和一个正常 LLM 结论共用同一套中性文案
                   <div style={{ fontSize: 10.5, marginTop: 3, color: 'var(--red, #e5534b)' }}
                     title="改造前的降级产物：只罗列了线索，没有做根因推断，请重新分析">
-                    ⚠️ 历史降级结论 · 非根因 · 建议重新分析
+                    历史降级结论 · 非根因 · 建议重新分析
                   </div>
                 ) : (
                   <div className="muted" style={{ fontSize: 10.5, marginTop: 3 }}>
@@ -245,13 +245,13 @@ export default function IssuePage({ fixedLibraryId }: { fixedLibraryId?: number 
                   {reportInfo && (
                     <>
                       <button className="btn sm" disabled={busy} onClick={() => void downloadReport(selected.id, `${reportInfo.reportNo}.md`)}>
-                        ⬇ 下载报告 {reportInfo.reportNo}
+                        下载报告 {reportInfo.reportNo}
                       </button>
                       <button className="btn sm" disabled={busy} onClick={() => void generateReport(selected.id)}>重新生成报告</button>
                     </>
                   )}
                   {!reportInfo && selected.rootCause && (
-                    <button className="btn sm" disabled={busy} onClick={() => void generateReport(selected.id)}>📄 生成报告</button>
+                    <button className="btn sm" disabled={busy} onClick={() => void generateReport(selected.id)}>生成报告</button>
                   )}
                   {/* 历史降级工单也要能重跑：后端 /analyze 无状态守卫，root_caused 可直接重新分析 */}
                   {(selected.status === 'pending' || selected.status === 'failed' || isLegacyRuleCause(selected)) && (
@@ -283,7 +283,7 @@ export default function IssuePage({ fixedLibraryId }: { fixedLibraryId?: number 
                 </div>
 
                 {selected.error && (
-                  <div style={{ marginTop: 8, fontSize: 12, color: 'var(--red, #e5534b)' }}>⚠️ {selected.error}</div>
+                  <div style={{ marginTop: 8, fontSize: 12, color: 'var(--red, #e5534b)' }}>{selected.error}</div>
                 )}
 
                 {selected.verdict && (
@@ -306,7 +306,7 @@ export default function IssuePage({ fixedLibraryId }: { fixedLibraryId?: number 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <b>根因结论</b>
                     <span className={isLegacyRuleCause(selected) ? 'tag red' : 'tag gray'}>
-                      {isLegacyRuleCause(selected) ? '⚠️ 历史降级 · 非根因' : 'LLM 分析'}
+                      {isLegacyRuleCause(selected) ? '历史降级 · 非根因' : 'LLM 分析'}
                     </span>
                     {!isLegacyRuleCause(selected) && (
                       <span className={`tag ${selected.rootCause.confidence >= 70 ? 'green' : selected.rootCause.confidence >= 40 ? 'amber' : 'red'}`}>
@@ -317,7 +317,7 @@ export default function IssuePage({ fixedLibraryId }: { fixedLibraryId?: number 
                   </div>
                   {isLegacyRuleCause(selected) && (
                     <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 6, background: 'var(--red-dim)', color: 'var(--red, #e5534b)', fontSize: 12, lineHeight: 1.7 }}>
-                      ⚠️ 这是<b>改造前的降级产物</b>：当时 LLM 不可用，系统只把上下文里的线索罗列了一遍，
+                      这是<b>改造前的降级产物</b>：当时 LLM 不可用，系统只把上下文里的线索罗列了一遍，
                       <b>没有做任何根因推断</b>——下面这段文字不是结论，下面的证据列表也只是线索清单，
                       照着它改代码等于照着猜的东西改。请点右上角「重新分析」用真实模型重跑。
                     </div>
@@ -440,7 +440,7 @@ export default function IssuePage({ fixedLibraryId }: { fixedLibraryId?: number 
                   <b>人工验收</b>
                   <div className="muted" style={{ fontSize: 11.8, marginTop: 3 }}>
                     {selected.verification && (selected.verification as { mode?: string }).mode?.startsWith('skipped')
-                      ? '⚠️ 本次自测试未执行（无真机/无判据）。验收通过表示你**人工确认**根因成立——结论仍会沉淀，但请知悉它没有真机证据。'
+                      ? '本次自测试未执行（无真机/无判据）。验收通过表示你**人工确认**根因成立——结论仍会沉淀，但请知悉它没有真机证据。'
                       : '确认根因是否成立。通过则沉淀为知识条目（下次同类问题可召回）；驳回则留存理由供反查。'}
                   </div>
                   <textarea
@@ -465,7 +465,7 @@ export default function IssuePage({ fixedLibraryId }: { fixedLibraryId?: number 
       {reports !== null && reports.length > 0 && (
         <div className="card" style={{ marginTop: 4 }}>
           <div className="card-h" style={{ marginBottom: 8 }}>
-            <span className="t">📄 分析报告</span>
+            <span className="t">分析报告</span>
             <span className="sub">不可变：重新生成产生新报告 · 共 {reports.length} 份</span>
           </div>
           <table className="tbl" style={{ width: '100%' }}>
@@ -492,7 +492,7 @@ export default function IssuePage({ fixedLibraryId }: { fixedLibraryId?: number 
                         a.click();
                         URL.revokeObjectURL(url);
                       }).catch((e) => setError(`报告下载失败：${(e as Error).message}`));
-                    }}>⬇ 下载</button>
+                    }}>下载</button>
                   </td>
                 </tr>
               ))}

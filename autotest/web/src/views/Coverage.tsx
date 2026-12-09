@@ -117,7 +117,7 @@ export default function CoveragePage({ fixedLibraryId }: { fixedLibraryId?: numb
       const r = await api.syncDemoScenarios(libId);
       setDemo(r);
       setMsg(`已落库场景覆盖度快照：${r.rows} 条 · 整体 ${r.summary.overall}%`
-        + (r.warnings.length > 0 ? ` · ⚠️ ${r.warnings.length} 条自洽告警需要处理` : ''));
+        + (r.warnings.length > 0 ? ` · ${r.warnings.length} 条自洽告警需要处理` : ''));
     } catch (e) { setError(String((e as Error).message)); }
     finally { setDemoBusy(false); }
   };
@@ -245,7 +245,7 @@ export default function CoveragePage({ fixedLibraryId }: { fixedLibraryId?: numb
         </button>
       </div>
 
-      {error && <div className="error">⚠️ {error}</div>}
+      {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
 
       {s && (
@@ -436,7 +436,7 @@ export default function CoveragePage({ fixedLibraryId }: { fixedLibraryId?: numb
                         <span className={`tag ${r.status === 'covered' ? 'green' : r.status === 'partial' ? 'amber' : 'red'}`}>
                           {r.status === 'covered' ? '完全覆盖' : r.status === 'partial' ? '部分覆盖' : '未覆盖'}
                         </span>
-                        {r.note && <div style={{ fontSize: 10.5, color: 'var(--amber)' }}>⚠ {r.note}</div>}
+                        {r.note && <div style={{ fontSize: 10.5, color: 'var(--amber)' }}>{r.note}</div>}
                       </td>
                       <td className="mono" style={{ fontSize: 11.5 }}>{r.apiCovered}/{r.apiTotal}</td>
                       <td className="mono" style={{ fontSize: 10.8 }}>{r.evidence || '—'}</td>

@@ -4,6 +4,7 @@ import TasksPage from '../views/Tasks';
 import DevicesPage from '../views/Devices';
 import DebugPage from '../views/Debug';
 import BaselinesPage from '../views/Baselines';
+import { Icon, type IconName } from '../components/Icon';
 
 /**
  * 执行页（R8 Phase 2b）—— 「现在什么在跑」的统一视图。
@@ -20,12 +21,12 @@ import BaselinesPage from '../views/Baselines';
  */
 type Tab = 'plans' | 'baselines' | 'tasks' | 'devices' | 'debug';
 
-const TABS: Array<{ key: Tab; label: string; icon: string }> = [
-  { key: 'plans', label: '执行计划', icon: '📅' },
-  { key: 'baselines', label: '测试基线', icon: '🧷' },
-  { key: 'tasks', label: '任务', icon: '📋' },
-  { key: 'devices', label: '设备', icon: '📱' },
-  { key: 'debug', label: '调试会话', icon: '🐞' },
+const TABS: Array<{ key: Tab; label: string; icon: IconName }> = [
+  { key: 'plans', label: '执行计划', icon: 'calendar' },
+  { key: 'baselines', label: '测试基线', icon: 'flag' },
+  { key: 'tasks', label: '任务', icon: 'checklist' },
+  { key: 'devices', label: '设备', icon: 'device' },
+  { key: 'debug', label: '调试会话', icon: 'bug' },
 ];
 
 export default function ExecutionPage() {
@@ -47,16 +48,18 @@ export default function ExecutionPage() {
             className={`ws-tab ${tab === t.key ? 'active' : ''}`}
             onClick={() => setTab(t.key)}
           >
-            <span className="ico">{t.icon}</span>{t.label}
+            <span className="ico"><Icon name={t.icon} size={15} /></span>{t.label}
           </button>
         ))}
       </div>
 
-      {tab === 'plans' && <PlansPage />}
-      {tab === 'baselines' && <BaselinesPage />}
-      {tab === 'tasks' && <TasksPage />}
-      {tab === 'devices' && <DevicesPage />}
-      {tab === 'debug' && <DebugPage />}
+      <div className="page-tab-body">
+        {tab === 'plans' && <PlansPage />}
+        {tab === 'baselines' && <BaselinesPage />}
+        {tab === 'tasks' && <TasksPage />}
+        {tab === 'devices' && <DevicesPage />}
+        {tab === 'debug' && <DebugPage />}
+      </div>
     </>
   );
 }

@@ -68,7 +68,7 @@ export default function AgentBindingsPage() {
     setError(''); setMsg('');
     try {
       const r = await api.externalCmdCheck(cmd);
-      setMsg(r.available ? `命令可用：${r.reason}` : `⚠️ ${r.reason}`);
+      setMsg(r.available ? `命令可用：${r.reason}` : `${r.reason}`);
     } catch (e) { setError(String((e as Error).message)); }
   };
 
@@ -88,7 +88,7 @@ export default function AgentBindingsPage() {
         </select>
       </div>
 
-      {error && <div className="error">⚠️ {error}</div>}
+      {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
 
       <div className="card" style={{ marginTop: 12 }}>
@@ -101,11 +101,11 @@ export default function AgentBindingsPage() {
           <table>
             <thead>
               <tr>
-                <th style={{ width: 170 }}>阶段</th>
-                <th style={{ width: 150 }}>输入 → 输出</th>
-                <th style={{ width: 170 }}>当前生效</th>
+                <th style={{ width: 190 }}>阶段</th>
+                <th style={{ width: 260 }}>输入 → 输出</th>
+                <th style={{ width: 190 }}>当前生效</th>
                 <th>来源 / 参数</th>
-                <th style={{ width: 130 }}>操作</th>
+                <th style={{ width: 110 }}>操作</th>
               </tr>
             </thead>
             <tbody>

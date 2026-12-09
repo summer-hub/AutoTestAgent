@@ -192,10 +192,10 @@ export default function AnalysisPage() {
             </div>
             {c.webUrl && <a className="link" style={{ fontSize: 12.5 }} href={String(c.webUrl)} target="_blank" rel="noreferrer">查看 PR ↗</a>}
           </div>
-          <Block title="📌 更新点" list={c.updatePoints} />
-          <Block title="🌊 影响范围" text={c.impact} />
-          <Block title="🧩 受影响功能" tags={c.affectedFeatures} />
-          <Block title="💡 建议用例更新" list={c.suggestedCaseUpdates} />
+          <Block title="更新点" list={c.updatePoints} />
+          <Block title="影响范围" text={c.impact} />
+          <Block title="受影响功能" tags={c.affectedFeatures} />
+          <Block title="建议用例更新" list={c.suggestedCaseUpdates} />
         </>
       );
     }
@@ -208,9 +208,9 @@ export default function AnalysisPage() {
               <span className="tag plain">{a.createdAt?.slice(0, 16)}</span>
             </div>
           </div>
-          <Block title="📋 更新原因" text={c.reason} />
-          <Block title="⚙️ 建议动作" text={c.suggestedAction} />
-          <Block title="🎯 更新后预期" text={c.newExpected} />
+          <Block title="更新原因" text={c.reason} />
+          <Block title="建议动作" text={c.suggestedAction} />
+          <Block title="更新后预期" text={c.newExpected} />
         </>
       );
     }
@@ -224,7 +224,7 @@ export default function AnalysisPage() {
         三方库 PR 更新分析 · 测试用例更新分析（可选择具体 PR，AI 生成更新点与影响范围）
       </div>
 
-      {error && <div className="error">⚠️ {error}</div>}
+      {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
 
       <div className="card" style={{ marginBottom: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -232,10 +232,10 @@ export default function AnalysisPage() {
         <select className="select" style={{ width: 260 }} value={curLib ?? ''} onChange={(e) => setCurLib(Number(e.target.value))}>
           {libs.map((l) => <option key={l.id} value={l.id}>{l.name}{l.name === 'lottie_turbo' ? ' ★' : ''}</option>)}
         </select>
-        <button className="btn primary" disabled={curLib === null} onClick={() => void openPrModal('pr')}>🔍 拉取并分析 PR</button>
-        <button className="btn" disabled={curLib === null} onClick={() => void openPrModal('case')}>📝 用例更新分析</button>
-        <button className="btn" disabled={curLib === null} onClick={() => void clearLibrary()} title="删除该三方库全部历史分析">🗑 清空该库</button>
-        <button className="btn" disabled={curLib === null} onClick={() => void exportExcel()} title="导出当前库的全部分析结果（Excel）">📥 导出 Excel</button>
+        <button className="btn primary" disabled={curLib === null} onClick={() => void openPrModal('pr')}>拉取并分析 PR</button>
+        <button className="btn" disabled={curLib === null} onClick={() => void openPrModal('case')}>用例更新分析</button>
+        <button className="btn" disabled={curLib === null} onClick={() => void clearLibrary()} title="删除该三方库全部历史分析">清空该库</button>
+        <button className="btn" disabled={curLib === null} onClick={() => void exportExcel()} title="导出当前库的全部分析结果（Excel）">导出 Excel</button>
         <span className="muted" style={{ fontSize: 11.5, marginLeft: 'auto' }}>
           {curLib === null ? '' : `${libs.find((l) => l.id === curLib)?.name} · PR 分析 ${prRows.length} 条 / 用例更新建议 ${caseRows.length} 条`}
         </span>
@@ -322,7 +322,7 @@ export default function AnalysisPage() {
           <div className="s-mask" onClick={() => setPrModal(null)} />
           <div style={{ position: 'relative', zIndex: 1, width: 640, maxWidth: 'calc(100vw - 40px)', maxHeight: 'calc(100vh - 40px)', background: 'var(--panel)', border: '1px solid var(--border2)', borderRadius: 16, boxShadow: '0 24px 80px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
-              <span style={{ fontSize: 15, fontWeight: 600 }}>{prModal === 'pr' ? '🔍 选择要分析的 PR' : '📝 选择 PR 做用例更新分析'}</span>
+              <span style={{ fontSize: 15, fontWeight: 600 }}>{prModal === 'pr' ? '选择要分析的 PR' : '选择 PR 做用例更新分析'}</span>
               <span className="muted" style={{ fontSize: 12 }}>可点击下方 PR，或输入 #编号</span>
               <div style={{ flex: 1 }} />
               <button className="s-header x" onClick={() => setPrModal(null)} style={{ width: 28, height: 28, borderRadius: 28, border: 'none', background: 'none', color: 'var(--text2)', cursor: 'pointer', fontSize: 14 }}>✕</button>
