@@ -46,7 +46,7 @@ try {
     const s = JSON.parse(await evalJs(`JSON.stringify({
       title: document.querySelector('.ws-title')?.textContent ?? '',
       activeItem: document.querySelector('.ws-item.active .ws-item-name')?.textContent ?? '',
-      cards: document.querySelectorAll('.ws-body .card').length,
+      cards: document.querySelectorAll('.ws-body .tk-metric, .ws-body .card').length,
       hasEnvCard: document.body.innerText.includes('环境'),
     })`));
     check(s.title.length > 0, '有选中库（标题非空）', s.title);
@@ -66,7 +66,7 @@ try {
     check(before !== after, '★ 点击列表切换了库', `${before} → ${after}`);
     check(activeItem === after, '切换后高亮跟随', `${activeItem} vs ${after}`);
     // 概览卡应随新库刷新（环境/用例数可能不同）
-    const cards = await evalJs(`document.querySelectorAll('.ws-body .card').length`);
+    const cards = await evalJs(`document.querySelectorAll('.ws-body .tk-metric, .ws-body .card').length`);
     check(cards >= 3, '切换后概览数据重新加载', `${cards} 张`);
   }
 
@@ -165,7 +165,7 @@ try {
     const first = JSON.parse(await evalJs(`JSON.stringify({
       count: document.querySelectorAll('.ws-item').length,
       hasBtn: !!document.querySelector('.ws-list-body .btn'),
-      hint: document.querySelector('.ws-list-h .muted')?.textContent ?? '',
+      hint: document.querySelector('.ws-list-h .tk-eyebrow, .ws-list-h .muted')?.textContent ?? '',
     })`));
     check(first.count === 100, '第 1 页加载 100 个（服务端 pageSize 上限）', `count=${first.count}`);
     check(first.hasBtn, '★ 有「加载更多」按钮（不是只能看前 100 个）');
@@ -189,7 +189,7 @@ try {
     const last = JSON.parse(await evalJs(`JSON.stringify({
       count: document.querySelectorAll('.ws-item').length,
       hasBtn: !!document.querySelector('.ws-list-body .btn'),
-      hint: document.querySelector('.ws-list-h .muted')?.textContent ?? '',
+      hint: document.querySelector('.ws-list-h .tk-eyebrow, .ws-list-h .muted')?.textContent ?? '',
     })`));
     check(last.count === 348, '★ 最终加载全部 348 个库（"所有库都能看到"成立）', `count=${last.count}`);
     check(!last.hasBtn, '★ 全部加载完后按钮消失（不会无限点）');
