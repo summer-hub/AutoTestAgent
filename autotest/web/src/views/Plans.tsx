@@ -153,56 +153,67 @@ export default function PlansPage() {
 
       {error && <div className="error">{error}</div>}
 
-      {plans.length === 0 ? (
-        <div className="card"><div className="loading">暂无执行计划</div></div>
-      ) : (
-        plans.map((p) => (
-          <div key={p.id} className="card" style={{ marginBottom: 10, padding: '13px 16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <span className={`tag ${TYPE_TAG[p.type] ?? 'gray'}`}>{p.typeLabel ?? p.type}</span>
-              <div style={{ flex: 1 }}>
-                <b style={{ fontSize: 13.5 }}>{p.name}</b>
-                <div className="muted" style={{ fontSize: 11.8, marginTop: 3 }}>
-                  {p.planNo} · {p.type === 'full' ? '全量' : p.type === 'scheduled' ? `cron ${p.cron}` : p.type}
-                  {p.scriptMode ? ` · ${p.scriptMode === 'script' ? '绑定脚本' : '用例步骤'}` : ''}
-                  {' · 基线 '}{p.baselineMode === 'fixed' ? `固定 ${p.baselineId ? `#${p.baselineId}` : ''}` : (p.baselineMode ?? 'latest') === 'latest' ? '最新可用' : p.baselineMode}
-                  · 创建于 {p.createdAt}
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">01 / Plans</span>
+          <span className="t">执行计划</span>
+          <span className="aside">{plans.length} 个计划 · 真机执行</span>
+        </div>
+        {plans.length === 0 ? (
+          <div className="loading">暂无执行计划</div>
+        ) : (
+          <div className="tk-list">
+            {plans.map((p, i) => (
+              <div key={p.id} className="tk-row">
+                <span className="no">{String(i + 1).padStart(2, '0')}</span>
+                <div className="body">
+                  <b>
+                    {p.name}
+                    <span className="tag" style={{ marginLeft: 8 }}>{p.typeLabel ?? p.type}</span>
+                  </b>
+                  <div className="meta">
+                    {p.planNo} · {p.type === 'full' ? '全量' : p.type === 'scheduled' ? `cron ${p.cron}` : p.type}
+                    {p.scriptMode ? ` · ${p.scriptMode === 'script' ? '绑定脚本' : '用例步骤'}` : ''}
+                    {' · 基线 '}{p.baselineMode === 'fixed' ? `固定 ${p.baselineId ? `#${p.baselineId}` : ''}` : (p.baselineMode ?? 'latest') === 'latest' ? '最新可用' : p.baselineMode}
+                    · 创建于 {p.createdAt}
+                  </div>
+                  {p.status === 'failed' && p.error && (
+                    <div className="note" style={{ color: 'var(--red)' }}>{p.error}</div>
+                  )}
+                  {(p.status === 'running' || (typeof p.progress === 'number' && p.progress > 0 && p.progress < 100)) && (
+                    <div style={{ marginTop: 10, padding: '8px 10px', background: 'var(--tk-hover)', border: '1px solid var(--tk-hairline)' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5 }}>
+                        <span className={`tk-status ${p.status === 'running' ? 'is-warn live' : 'is-mute'}`}>{p.progress ?? 0}%</span>
+                        <span className="muted" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {p.progressNote || (p.status === 'running' ? '执行中…' : '')}
+                        </span>
+                        {p.status === 'running' && <span className="ana-spinner" />}
+                      </div>
+                      <div className="progress" style={{ height: 4, marginTop: 7 }}>
+                        <i style={{ display: 'block', height: '100%', width: `${Math.max(2, Math.min(100, p.progress ?? 0))}%`, background: p.status === 'failed' ? 'var(--red)' : 'var(--tk-ink)', transition: 'width .5s' }} />
+                      </div>
+                    </div>
+                  )}
                 </div>
-                {p.status === 'failed' && p.error && (
-                  <div style={{ fontSize: 11.8, color: 'var(--red)', marginTop: 4, lineHeight: 1.6 }}>✗ {p.error}</div>
-                )}
-              </div>
-              {p.execStats && (
-                <div style={{ fontSize: 12 }}>
-                  <span style={{ color: 'var(--green)' }}>✓ {p.execStats.passed}</span>
-                  {' / '}
-                  <span style={{ color: 'var(--red)' }}>✗ {p.execStats.failed}</span>
-                  <span className="muted"> / {p.execStats.total}</span>
-                </div>
-              )}
-              <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                <button className="btn sm" disabled={p.status === 'running'} onClick={() => runNow(p.id)}>{p.status === 'running' ? '执行中…' : '▶ 立即执行'}</button>
-                <button className="btn sm ghost" onClick={() => remove(p.id)}>删除</button>
-              </div>
-            </div>
-            {/* 实时进度条 */}
-            {(p.status === 'running' || (typeof p.progress === 'number' && p.progress > 0 && p.progress < 100)) && (
-              <div style={{ marginTop: 10, padding: '8px 12px', background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 2 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.8 }}>
-                  <span className={`tag ${p.status === 'running' ? 'blue' : 'gray'}`}>{p.progress ?? 0}%</span>
-                  <span className="muted" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {p.progressNote || (p.status === 'running' ? '执行中…' : '')}
+                <div className="side">
+                  {p.execStats && (
+                    <span style={{ display: 'inline-flex', gap: 10 }}>
+                      <span className="tk-status is-ok">通过 {p.execStats.passed}</span>
+                      <span className="tk-status is-bad">失败 {p.execStats.failed}</span>
+                      <span className="tk-status is-mute">共 {p.execStats.total}</span>
+                    </span>
+                  )}
+                  <span className="tk-status is-mute">{p.status}</span>
+                  <span style={{ display: 'inline-flex', gap: 6 }}>
+                    <button className="btn sm" disabled={p.status === 'running'} onClick={() => runNow(p.id)}>{p.status === 'running' ? '执行中…' : '▶ 立即执行'}</button>
+                    <button className="btn sm ghost" onClick={() => remove(p.id)}>删除</button>
                   </span>
-                  {p.status === 'running' && <span className="ana-spinner" />}
-                </div>
-                <div className="progress" style={{ height: 6, background: 'var(--panel3)', borderRadius: 4, marginTop: 7, overflow: 'hidden' }}>
-                  <i style={{ display: 'block', height: '100%', width: `${Math.max(2, Math.min(100, p.progress ?? 0))}%`, background: p.status === 'failed' ? 'var(--red)' : 'var(--accent)', borderRadius: 4, transition: 'width .5s' }} />
                 </div>
               </div>
-            )}
+            ))}
           </div>
-        ))
-      )}
+        )}
+      </section>
 
       {modal && (
         <div className="drawer-mask show" onClick={(e) => { if (e.target === e.currentTarget) setModal(false); }}>

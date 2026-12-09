@@ -40,36 +40,44 @@ export default function PromptsPage() {
 
   return (
     <>
-      <div className="page-title">Prompt 管理</div>
-      <div className="page-desc">预设 Agent 的提示词模板 · 支持变量注入（{"{library}"} {"{version}"} 等）· 任务执行时按角色自动选用</div>
-      <div className="muted" style={{ fontSize: 11.5, marginBottom: 10 }}>每个模板可绑定一个「技能」：执行对应 Agent 任务时，技能说明会注入提示词。你可以自定义技能内容。</div>
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">Prompt 管理</h1>
+          <div className="page-desc">预设 Agent 的提示词模板 · 支持变量注入（{"{library}"} {"{version}"} 等）· 任务执行时按角色自动选用</div>
+        </div>
+        <div className="page-head-actions">
+          <button className="btn primary" onClick={() => { setEditing(null); setForm({ name: '', role: '', content: '', skill: '' }); setEditing({ id: 0, name: '', role: '', content: '', skill: '', variables: [], builtin: false, version: 0, updatedAt: '' }); }}>
+            ＋ 新建模板
+          </button>
+        </div>
+      </div>
+      <div className="tk-note" style={{ marginBottom: 14 }}>
+        每个模板可绑定一个「技能」：执行对应 Agent 任务时，技能说明会注入提示词。你可以自定义技能内容。
+      </div>
 
       {error && <div className="error">{error}</div>}
 
-      <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
-        <button className="btn primary" onClick={() => { setEditing(null); setForm({ name: '', role: '', content: '', skill: '' }); setEditing({ id: 0, name: '', role: '', content: '', skill: '', variables: [], builtin: false, version: 0, updatedAt: '' }); }}>
-          ＋ 新建模板
-        </button>
-        <div style={{ flex: 1 }} />
-        <span className="muted" style={{ fontSize: 12 }}>共 {prompts.length} 个模板</span>
+      <div className="tk-eyebrow" style={{ marginBottom: 10 }}>
+        <span>01 / Templates</span>
+        <span style={{ marginLeft: 'auto' }}>共 {prompts.length} 个模板</span>
       </div>
 
       <div className="grid grid-3">
-        {prompts.map((p) => (
-          <div key={p.id} className="card" style={{ cursor: 'pointer' }} onClick={() => openEdit(p)}>
-            <div className="card-h">
-              <span className="t">{p.name}</span>
-              <span className={`tag ${p.builtin ? 'green' : 'blue'}`}>{p.builtin ? '内置' : '自定义'}</span>
-              <span className="sub">v{p.version}</span>
+        {prompts.map((p, i) => (
+          <div key={p.id} className="tk-tile" style={{ cursor: 'pointer' }} onClick={() => openEdit(p)}>
+            <div className="tk-eyebrow" style={{ justifyContent: 'space-between' }}>
+              <span>{String(i + 1).padStart(2, '0')} / Prompt</span>
+              <span>{p.builtin ? '内置' : '自定义'} · v{p.version}</span>
             </div>
-            <div className="muted" style={{ fontSize: 12, lineHeight: 1.7, maxHeight: 96, overflow: 'hidden' }}>{p.content ?? ''}</div>
-            <div style={{ marginTop: 10, fontSize: 11.5, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span className="muted">角色：{p.role || '—'}</span>
-              {p.skill && <span className="tag cyan" title={p.skill}>技能</span>}
-              {(p.variables ?? []).map((v) => <span key={v} className="tag blue">{"{"}{v}{"}"}</span>)}
+            <b className="name">{p.name}</b>
+            <div className="body" style={{ maxHeight: 96, overflow: 'hidden' }}>{p.content ?? ''}</div>
+            <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span className="tag gray">角色 {p.role || '—'}</span>
+              {p.skill && <span className="tag" title={p.skill}>技能</span>}
+              {(p.variables ?? []).map((v) => <span key={v} className="tag">{`{${v}}`}</span>)}
               <span style={{ flex: 1 }} />
               {!p.builtin && (
-                <span className="link" style={{ color: 'var(--red)' }} onClick={(e) => { e.stopPropagation(); remove(p); }}>删除</span>
+                <span className="link" style={{ color: 'var(--red)', fontSize: 11.5 }} onClick={(e) => { e.stopPropagation(); remove(p); }}>删除</span>
               )}
             </div>
           </div>

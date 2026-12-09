@@ -74,25 +74,32 @@ export default function AgentBindingsPage() {
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <div>
-          <div className="page-title" style={{ marginBottom: 0 }}>Agent 绑定</div>
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">Agent 绑定</h1>
           <div className="page-desc">
             阶段即接口：每个阶段的输入输出是固定约定，用哪个 agent 实现可随时切换 · 切换即生效，历史任务可追溯到当时的绑定
           </div>
         </div>
-        <div style={{ flex: 1 }} />
-        <select className="input" style={{ width: 220 }} value={libraryId ?? ''} onChange={(e) => setLibraryId(e.target.value === '' ? null : Number(e.target.value))}>
-          <option value="">（不按库，只看全局）</option>
-          {libs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
+        <div className="page-head-actions">
+          <select className="input" style={{ width: 220 }} value={libraryId ?? ''} onChange={(e) => setLibraryId(e.target.value === '' ? null : Number(e.target.value))}>
+            <option value="">（不按库，只看全局）</option>
+            {libs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+        </div>
       </div>
 
       {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
 
-      <div className="card" style={{ marginTop: 12 }}>
-        <div className="muted" style={{ fontSize: 11.8, marginBottom: 8 }}>
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">01 / Stages</span>
+          <span className="t">阶段绑定</span>
+          <span className="aside">{bindings.length} 个阶段 · 切换即生效</span>
+        </div>
+        <div className="tk-panel-body" style={{ padding: '0 14px 10px' }}>
+          <div className="tk-note">
           优先级：<b>按库绑定</b> &gt; <b>全局绑定</b> &gt; <b>内置默认</b>。所以最省事的用法是"默认全用内置，个别库换自写 agent"。
         </div>
         {loading ? (
@@ -151,7 +158,8 @@ export default function AgentBindingsPage() {
             </tbody>
           </table>
         )}
-      </div>
+        </div>
+      </section>
 
       {edit && (
         <div className="drawer-mask show" onClick={(e) => { if (e.target === e.currentTarget) setEdit(null); }}>

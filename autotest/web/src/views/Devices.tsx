@@ -80,46 +80,62 @@ export default function DevicesPage() {
 
   return (
     <>
-      <div className="page-title">设备管理</div>
-      <div className="page-desc">连接真机后自动检测上线（启动即扫 + 周期检测，默认 30s 可配置）· 无需手动点击识别</div>
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">设备管理</h1>
+          <div className="page-desc">连接真机后自动检测上线（启动即扫 + 周期检测，默认 30s 可配置）· 无需手动点击识别</div>
+        </div>
+        <div className="page-head-actions">
+          <button className="btn primary" onClick={scan} disabled={scanning}>{scanning ? '识别中…' : '立即扫描'}</button>
+        </div>
+      </div>
 
       {error && <div className="error">{error}</div>}
 
-      <div style={{ display: 'flex', gap: 10, marginBottom: 14, alignItems: 'center' }}>
-        <button className="btn primary" onClick={scan} disabled={scanning}>{scanning ? '识别中…' : '立即扫描'}</button>
-        <span className="muted" style={{ fontSize: 12 }}>{msg || '自动检测已开启：连接鸿蒙机型设备后数秒内自动上线；也可点击立即扫描'}</span>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
-        {online.map((d) => (
-          <div key={d.id} className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-              <div style={{ width: 38, height: 38, borderRadius: 2, background: 'var(--panel3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17 }}></div>
-              <div>
-                <div style={{ fontSize: 13.5, fontWeight: 600 }}>{d.model || '未知型号'}</div>
-                <div className="mono" style={{ fontSize: 11.5, color: 'var(--text3)', marginTop: 2 }}>{d.serial}</div>
-              </div>
-              <span className="tag green" style={{ marginLeft: 'auto' }}>● 在线</span>
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text2)', lineHeight: 1.9 }}>
-              <b style={{ color: 'var(--text)' }}>系统：</b>{d.osVersion || '—'}<br />
-              <b style={{ color: 'var(--text)' }}>电量：</b>{d.battery != null ? `${d.battery}%` : '—'} · <b style={{ color: 'var(--text)' }}>内存：</b>{d.memoryUsage != null ? `${d.memoryUsage}%` : '—'}<br />
-              <b style={{ color: 'var(--text)' }}>最后在线：</b>{d.lastSeenAt ?? '—'}
-            </div>
-            <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
-              <button className="btn sm" onClick={() => openDetail(d)}>设备详情</button>
-              <button className="btn sm ghost" onClick={() => remove(d)}>移除</button>
-            </div>
-          </div>
-        ))}
-        {online.length === 0 && <div className="card"><div className="loading">未检测到在线设备。请通过 USB 连接鸿蒙机型设备（开启 USB 调试），连接后将自动检测上线</div></div>}
-      </div>
-
-      <div className="card" style={{ marginTop: 14 }}>
-        <div className="card-h">
-          <span className="t">离线 / 历史设备</span>
-          <span className="sub">共 {offlineList.length} 台 · 重新连接后自动恢复在线</span>
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">01 / Online</span>
+          <span className="t">在线设备</span>
+          <span className="aside">{online.length} 台 · 自动检测</span>
         </div>
+        <div className="tk-panel-body" style={{ padding: '0 14px' }}>
+          <div className="tk-note">
+            {msg || '自动检测已开启：连接鸿蒙机型设备后数秒内自动上线；也可点击「立即扫描」'}
+          </div>
+          {online.length === 0 ? (
+            <div className="loading">未检测到在线设备。请通过 USB 连接鸿蒙机型设备（开启 USB 调试），连接后将自动检测上线</div>
+          ) : (
+            <div className="tk-list">
+              {online.map((d) => (
+                <div className="tk-row" key={d.id} style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }}>
+                  <div className="body">
+                    <b>
+                      {d.model || '未知型号'}
+                      <span className="mono muted" style={{ marginLeft: 8, fontSize: 10.5, fontWeight: 400 }}>{d.serial}</span>
+                    </b>
+                    <div className="meta">
+                      系统 {d.osVersion || '—'} · 电量 {d.battery != null ? `${d.battery}%` : '—'} · 内存 {d.memoryUsage != null ? `${d.memoryUsage}%` : '—'} · 最后在线 {d.lastSeenAt ?? '—'}
+                    </div>
+                  </div>
+                  <div className="side">
+                    <span className="tk-status is-ok live">在线</span>
+                    <button className="btn sm" onClick={() => openDetail(d)}>设备详情</button>
+                    <button className="btn sm ghost" onClick={() => remove(d)}>移除</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">02 / Offline</span>
+          <span className="t">离线 / 历史设备</span>
+          <span className="aside">共 {offlineList.length} 台 · 重新连接后自动恢复在线</span>
+        </div>
+        <div className="tk-panel-body" style={{ padding: '0 14px 6px' }}>
         {offlineList.length === 0 ? (
           <div className="loading">暂无离线 / 历史设备</div>
         ) : (
@@ -130,7 +146,7 @@ export default function DevicesPage() {
                 <tr key={d.id}>
                   <td className="mono">{d.serial}</td>
                   <td>{d.model} · {d.osVersion}</td>
-                  <td><span className={`tag ${d.status === 'offline' ? 'red' : 'gray'}`}>{d.status === 'offline' ? '离线' : '历史'}</span></td>
+                  <td><span className={`tk-status ${d.status === 'offline' ? 'is-bad' : 'is-mute'}`}>{d.status === 'offline' ? '离线' : '历史'}</span></td>
                   <td className="muted">{d.lastSeenAt ?? '—'}</td>
                   <td className="row-actions">
                     <span className="link" onClick={() => connect(d)}>重新连接</span>
@@ -142,7 +158,8 @@ export default function DevicesPage() {
             </tbody>
           </table>
         )}
-      </div>
+        </div>
+      </section>
       {detail && (
         <div className="s-overlay show">
           <div className="s-mask" onClick={() => setDetail(null)} />

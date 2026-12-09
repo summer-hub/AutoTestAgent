@@ -967,6 +967,16 @@ tr:last-child td { border-bottom: none; }
 .tk-row.dense { padding: 9px 4px; }
 .tk-row.dense .body b { font-size: 12.5px; }
 
+/* 网格里的方形小面片（模板卡、资源卡）：发丝线框，不吃 .tk-panel 的相邻间距 */
+.tk-tile { padding: 14px; border: 1px solid var(--tk-hairline); border-radius: 2px; background: transparent; transition: border-color .16s ease, background .16s ease; }
+.tk-tile:hover { border-color: var(--tk-hairline-strong); background: var(--tk-hover); }
+.tk-tile .name { display: block; margin-top: 10px; font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; color: var(--tk-ink); }
+.tk-tile .body { margin-top: 6px; font-size: 11.5px; line-height: 1.75; color: var(--tk-ink-3); }
+
+/* 面板内的说明行：一根左侧发丝线，比正文小一号（表格页的"优先级/口径"说明用它） */
+.tk-note { margin: 10px 0 0; padding: 8px 0 8px 10px; border-left: 1px solid var(--tk-hairline-strong); font-size: 11.5px; line-height: 1.75; color: var(--tk-ink-3); }
+.tk-note b { color: var(--tk-ink-2); font-weight: 600; }
+
 /* 状态：纯文字 + 等宽大写；颜色只给 成功/失败/警告 三态，别的都是灰。
    修饰名带 is- 前缀：全局 .ok/.error 是提示条的盒子样式，裸 .ok 会把状态撑成一块色底。 */
 .tk-status { font-family: var(--mono); font-size: 9px; letter-spacing: .16em; text-transform: uppercase; color: var(--tk-ink-3); white-space: nowrap; }
