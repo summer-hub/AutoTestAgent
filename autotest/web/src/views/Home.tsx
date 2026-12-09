@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Library, Page } from 'shared';
 import { api } from '../api';
+import { Icon } from '../components/Icon';
 
 /**
  * 待办工作台（R8 Phase 5 重写）—— 从"统计数字堆砌"改为"待办驱动"。
  *
  * 产品动机（重构方案 §3.3）：老首页铺一排 KPI 卡片，用户看完只知道"有 348 个库、
  * 覆盖率 12%"，然后不知道该干什么——数字不等于行动。待办工作台的每一项都回答
- * "现在该做什么"，而且是**可点的、带筛选条件的跳转**：点"12 个库没环境画像"
- * 直接跳到库工作区的环境 Tab 并定位到这些库。
+ * "现在该做什么"，而且是**可点的、带筛选条件的跳转**：点"12 个库没环境画像" * 直接跳到库工作区的环境 Tab 并定位到这些库。
+ *
+ * 视觉层（ToolKnit 皮肤）：编辑部式版式——大标题 + 编号小节 + 发丝线待办行。
+ * 待办是主区（一条条可读的行动），指标退到右侧窄栏，不抢视线。
  *
  * 设计约束：
  *   · 零后端改动，全部复用现有 API（libraries / caseOverview / catalog / surveyStats / issues）；
  *   · 待办按"卡住的程度"排序——最该先处理的排最前；
- *   · 保留原 KPI 作为副栏（总量与通过率仍有信息量，但不占主位）。
+ *   · 待办行必须整行可点，且箭头/底色反馈明确（这里用 <a> 而不是 div + onClick）。
  */
 
 interface TodoItem {
@@ -30,9 +33,15 @@ interface TodoItem {
   severity: string;
 }
 
+const SEVERITY_LABEL: Record<string, string> = { high: '阻塞', medium: '待办', low: '清理' };
+
 export default function HomePage() {
   const [libs, setLibs] = useState<Page<Library> | null>(null);
-  const [overview, setOverview] = useState<{ total: number; byStatus: Array<{ status: string; n: number }>; versioned: number } | null>(null);
+  const [overview, setOverview] = useState<{
+    total: number;
+    byStatus: Array<{ status: string; n: number }>;
+    versioned: number;
+  } | null>(null);
   const [catalog, setCatalog] = useState<Awaited<ReturnType<typeof api.catalog>> | null>(null);
   const [survey, setSurvey] = useState<Awaited<ReturnType<typeof api.surveyStats>> | null>(null);
   const [tickets, setTickets] = useState<Awaited<ReturnType<typeof api.issues>> | null>(null);
@@ -40,21 +49,42 @@ export default function HomePage() {
 
   const load = useCallback(() => {
     setError('');
-    api.librariesAll().then(setLibs).catch((e) => setError(String(e.message)));
-    api.caseOverview().then(setOverview).catch(() => {});
-    api.catalog().then(setCatalog).catch(() => {});
-    api.surveyStats().then(setSurvey).catch(() => {});
-    api.issues({ status: 'pending', limit: 100 }).then(setTickets).catch(() => {});
-    api.issues({ limit: 100 }).then(setTickets).catch(() => {});
+    api
+      .librariesAll()
+      .then(setLibs)
+      .catch((e) => setError(String(e.message)));
+    api
+      .caseOverview()
+      .then(setOverview)
+      .catch(() => {});
+    api
+      .catalog()
+      .then(setCatalog)
+      .catch(() => {});
+    api
+      .surveyStats()
+      .then(setSurvey)
+      .catch(() => {});
+    api
+      .issues({ status: 'pending', limit: 100 })
+      .then(setTickets)
+      .catch(() => {});
+    api
+      .issues({ limit: 100 })
+      .then(setTickets)
+      .catch(() => {});
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const totalLibs = libs?.total ?? 0;
   const withCases = libs?.withCases ?? (libs?.items ?? []).filter((l) => (l.caseCount ?? 0) > 0).length;
-  const passRate = overview && overview.total > 0
-    ? ((overview.byStatus.find((s) => s.status === '通过')?.n ?? 0) / overview.total * 100).toFixed(1)
-    : '—';
+  const passRate =
+    overview && overview.total > 0
+      ? (((overview.byStatus.find((s) => s.status === '通过')?.n ?? 0) / overview.total) * 100).toFixed(1)
+      : '—';
 
   // ---- 待办计算：每一项都来自真实数据，不写死 ----
   const unprofiled = catalog?.db.unprofiled ?? 0;
@@ -107,75 +137,239 @@ export default function HomePage() {
   ].filter((t: TodoItem): t is TodoItem => t.count > 0);
 
   const severityColor: Record<string, string> = { high: 'red', medium: 'amber', low: 'gray' };
+  const blocked = todos.filter((t) => t.severity === 'high').length;
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div>
-          <div className="page-title" style={{ marginBottom: 0 }}>待办工作台</div>
-          <div className="page-desc">现在该做什么 —— 每一项都可点，直接跳到对应工作区</div>
-        </div>
-        <div style={{ flex: 1 }} />
-        <button className="btn" onClick={load}>🔄 刷新</button>
-      </div>
-
-      {error && <div className="error">⚠️ {error}</div>}
-
-      {/* ---- 待办主区 ---- */}
-      {todos.length === 0 ? (
-        <div className="empty" style={{ marginTop: 20 }}>
-          <div className="empty-ic">✅</div>
-          <div className="empty-t">暂无待办</div>
-          <div className="empty-d">所有库都已有环境画像、问题工单已处理完、用例都已绑定脚本。</div>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
-          {todos.map((t) => (
-            <a
-              key={t.id}
-              className="card"
-              href={`#${t.target.page}`}
-              style={{ textDecoration: 'none', display: 'block', borderLeft: `3px solid var(--${severityColor[t.severity]})` }}
-            >
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                <span style={{ fontSize: 22, fontWeight: 650, color: `var(--${severityColor[t.severity]})` }}>{t.count}</span>
-                <span style={{ fontSize: 13.5, color: 'var(--text)' }}>{t.title}</span>
-                <div style={{ flex: 1 }} />
-                <span className="link" style={{ fontSize: 12 }}>去处理 →</span>
-              </div>
-              <div className="muted" style={{ fontSize: 11.8, marginTop: 3 }}>{t.why}</div>
-            </a>
-          ))}
+      {' '}
+      {/* ---- 01 / 主视觉：标题 + 右侧指标窄栏 ---- */}
+      <section className="tk-hero">
+        {' '}
+        <div className="tk-hero-inner">
+          {' '}
+          <div>
+            {' '}
+            <div className="tk-eyebrow">
+              <span>01 / Your Workbench</span>
+            </div>{' '}
+            <h1 className="tk-display">
+              待办
+              <br />
+              工作台
+            </h1>{' '}
+            <p className="tk-hero-sub">
+              {' '}
+              现在该做什么 —— 每一项都可点，直接跳到对应工作区。
+              平台只做真机执行：列出的每条待办都对应一个真实缺口，桩数据不会出现在这里。
+            </p>{' '}
+            <div className="tk-hero-actions">
+              {' '}
+              <button type="button" className="btn primary" onClick={load}>
+                {' '}
+                <Icon name="refresh" size={14} /> 刷新待办
+              </button>{' '}
+              <a className="btn" href="#workspace">
+                {' '}
+                打开库工作区 <Icon name="arrow-up-right" size={14} />{' '}
+              </a>{' '}
+            </div>{' '}
+            <div className="tk-meta">
+              {' '}
+              <span>
+                <Icon name="activity" size={13} /> {backendLabel(todos.length, blocked)}
+              </span>{' '}
+              <span>
+                <Icon name="layers" size={13} /> {totalLibs || '—'} 个三方库
+              </span>{' '}
+              <span>
+                <Icon name="checklist" size={13} /> {overview?.total ?? '—'} 条用例
+              </span>{' '}
+            </div>{' '}
+          </div>{' '}
+          <aside className="tk-hero-aside" aria-label="关键指标">
+            {' '}
+            <div className="tk-hero-stat">
+              {' '}
+              <span className="k">三方库接入</span>{' '}
+              <span>
+                <span className="v">{totalLibs || '…'}</span> <span className="u">libs</span>
+              </span>{' '}
+            </div>{' '}
+            <div className="tk-hero-stat">
+              {' '}
+              <span className="k">有用例</span>{' '}
+              <span>
+                <span className="v">{withCases}</span> <span className="u">libs</span>
+              </span>{' '}
+            </div>{' '}
+            <div className="tk-hero-stat">
+              {' '}
+              <span className="k">测试用例</span>{' '}
+              <span>
+                <span className="v">{overview?.total ?? '…'}</span> <span className="u">cases</span>
+              </span>{' '}
+            </div>{' '}
+            <div className="tk-hero-stat">
+              {' '}
+              <span className="k">执行通过率</span>{' '}
+              <span>
+                <span className="v">{passRate}</span> <span className="u">%</span>
+              </span>{' '}
+            </div>{' '}
+          </aside>{' '}
+        </div>{' '}
+      </section>{' '}
+      {error && (
+        <div className="error" style={{ marginTop: 20 }}>
+          {error}
         </div>
       )}
-
-      {/* ---- 统计副栏（保留信息量，不占主位）---- */}
-      <div className="grid grid-4" style={{ marginTop: 18 }}>
-        <div className="card kpi">
-          <div className="ic ic-blue">📦</div>
-          <div className="v">{totalLibs || '…'}</div>
-          <div className="l">三方库接入</div>
-          <div className="d muted">{withCases} 个有用例</div>
-        </div>
-        <div className="card kpi">
-          <div className="ic ic-green">🧪</div>
-          <div className="v">{overview?.total ?? '…'}</div>
-          <div className="l">测试用例</div>
-          <div className="d muted">{overview?.versioned ?? 0} 条已升版</div>
-        </div>
-        <div className="card kpi">
-          <div className="ic ic-amber">📊</div>
-          <div className="v">{passRate}%</div>
-          <div className="l">执行通过率</div>
-          <div className="d muted">共 {overview?.total ?? 0} 次执行</div>
-        </div>
-        <div className="card kpi">
-          <div className="ic ic-purple">🧰</div>
-          <div className="v">{catalog?.db.profiled ?? 0}</div>
-          <div className="l">环境就绪库</div>
-          <div className="d muted">共 {totalLibs} 个库</div>
-        </div>
-      </div>
+      {/* ---- 02 / 待办：一条条行动，按卡住程度排序 ---- */}
+      <section className="tk-section">
+        {' '}
+        <div className="tk-section-head">
+          {' '}
+          <div>
+            {' '}
+            <span className="idx">02 — Next Actions</span> <h2>现在该做什么</h2>{' '}
+          </div>{' '}
+          <span className="aside">{todos.length} 项待办 · 按卡住程度排序</span>{' '}
+        </div>{' '}
+        {todos.length === 0 ? (
+          <div className="empty">
+            {' '}
+            <div className="empty-ic">
+              <Icon name="checklist" size={16} />
+            </div>{' '}
+            <div className="empty-t">暂无待办</div>{' '}
+            <div className="empty-d">所有库都已有环境画像、问题工单已处理完、用例都已绑定脚本。</div>{' '}
+          </div>
+        ) : (
+          <div className="tk-todo-list">
+            {' '}
+            {todos.map((t, i) => (
+              <a key={t.id} className={`tk-todo ${t.severity}`} href={`#${t.target.page}`}>
+                {' '}
+                <span className="no">{String(i + 1).padStart(2, '0')}</span> <span className="count">{t.count}</span>{' '}
+                <span className="body">
+                  {' '}
+                  <b>{t.title}</b> <em>{t.why}</em>{' '}
+                </span>{' '}
+                <span className="severity">
+                  {' '}
+                  <span className={`tag ${severityColor[t.severity] ?? 'gray'}`}>
+                    {' '}
+                    {SEVERITY_LABEL[t.severity] ?? t.severity}
+                  </span>{' '}
+                </span>{' '}
+                <span className="arrow">
+                  <Icon name="arrow-right" size={15} />
+                </span>{' '}
+              </a>
+            ))}
+          </div>
+        )}
+      </section>{' '}
+      {/* ---- 03 / 指标：发丝线网格，不做卡片堆叠 ---- */}
+      <section className="tk-section">
+        {' '}
+        <div className="tk-section-head">
+          {' '}
+          <div>
+            {' '}
+            <span className="idx">03 — Coverage</span> <h2>存量与就绪度</h2>{' '}
+          </div>{' '}
+          <span className="aside">Live from local database</span>{' '}
+        </div>{' '}
+        <div className="tk-metrics">
+          {' '}
+          <div className="tk-metric">
+            {' '}
+            <span className="k">三方库接入</span> <span className="v">{totalLibs || '…'}</span>{' '}
+            <span className="d">{withCases} 个已建用例</span>{' '}
+          </div>{' '}
+          <div className="tk-metric">
+            {' '}
+            <span className="k">测试用例</span> <span className="v">{overview?.total ?? '…'}</span>{' '}
+            <span className="d">{overview?.versioned ?? 0} 条已升版</span>{' '}
+          </div>{' '}
+          <div className="tk-metric">
+            {' '}
+            <span className="k">执行通过率</span> <span className="v">{passRate}</span>{' '}
+            <span className="d">共 {overview?.total ?? 0} 次执行</span>{' '}
+          </div>{' '}
+          <div className="tk-metric">
+            {' '}
+            <span className="k">环境就绪库</span> <span className="v">{catalog?.db.profiled ?? 0}</span>{' '}
+            <span className="d">共 {totalLibs} 个库</span>{' '}
+          </div>{' '}
+        </div>{' '}
+      </section>{' '}
+      {/* ---- 04 / 快捷入口 ---- */}
+      <section className="tk-section">
+        {' '}
+        <div className="tk-section-head">
+          {' '}
+          <div>
+            {' '}
+            <span className="idx">04 — Shortcuts</span> <h2>去哪儿继续</h2>{' '}
+          </div>{' '}
+        </div>{' '}
+        <div className="tk-links">
+          {' '}
+          <a className="tk-link" href="#workspace">
+            {' '}
+            <span className="ico">
+              <Icon name="layers" size={16} />
+            </span>{' '}
+            <span>
+              {' '}
+              <b>库工作区</b> <em>Per-library Workspace</em>{' '}
+            </span>{' '}
+            <span className="go">
+              <Icon name="arrow-up-right" size={14} />
+            </span>{' '}
+          </a>{' '}
+          <a className="tk-link" href="#execution">
+            {' '}
+            <span className="ico">
+              <Icon name="bolt" size={16} />
+            </span>{' '}
+            <span>
+              {' '}
+              <b>发起执行</b> <em>Plans &amp; Runs</em>{' '}
+            </span>{' '}
+            <span className="go">
+              <Icon name="arrow-up-right" size={14} />
+            </span>{' '}
+          </a>{' '}
+          <a className="tk-link" href="#assets">
+            {' '}
+            <span className="ico">
+              <Icon name="box" size={16} />
+            </span>{' '}
+            <span>
+              {' '}
+              <b>资产沉淀</b> <em>Knowledge &amp; Presets</em>{' '}
+            </span>{' '}
+            <span className="go">
+              <Icon name="arrow-up-right" size={14} />
+            </span>{' '}
+          </a>{' '}
+        </div>{' '}
+      </section>{' '}
+      <div className="tk-footnote">
+        {' '}
+        <span>AutoTest · HarmonyOS Third-party Library Testing</span>{' '}
+        <span>Strictly on-device · No simulation fallback</span>{' '}
+      </div>{' '}
     </>
   );
+}
+
+/** 主视觉下方的一行状态摘要：待办为 0 说"清空"，否则说清最该动的方向。 */
+function backendLabel(total: number, blocked: number): string {
+  if (total === 0) return '待办已清空';
+  if (blocked > 0) return `${blocked} 项阻塞 · 共 ${total} 项`;
+  return `共 ${total} 项待办`;
 }
