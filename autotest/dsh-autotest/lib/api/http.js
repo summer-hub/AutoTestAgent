@@ -2510,17 +2510,26 @@ function defineRoutes(llm) {
             throw Object.assign(new Error('任务不存在'), { statusCode: 404 });
         if (row.status !== 'failed' && row.status !== 'cancelled')
             throw Object.assign(new Error('仅失败/已取消任务可重试'), { statusCode: 400 });
-        await db.prepare(`UPDATE tasks SET status='pending', progress=0, error=NULL, updated_at=? WHERE id=?`).run(now(), id);
+        await db.prepare(`UPDATE tasks SET status='pending', progress=0, error=NULL, cancel_requested=0, updated_at=? WHERE id=?`).run(now(), id);
         enqueueTask(id, row.library_id, llm);
         return { ok: true };
     });
     route('POST', '/tasks/:id/cancel', async ({ params }) => {
         const id = Number(params.id);
-        const r = await cancelTask(id);
-        if (r === 'not_found')
+        const db = getDb();
+        const row = await db.prepare('SELECT status FROM tasks WHERE id = ?').get(id);
+        if (!row)
             throw Object.assign(new Error('任务不存在'), { statusCode: 404 });
-        if (r === 'already_finished')
+        // 批次 4：取消请求先落库 —— 任务可能跑在**另一个 worker**，本进程的 AbortController 根本管不到；
+        // 落库后由持有运行的 worker 轮询到并 abort（见 taskLane）。
+        await db.prepare('UPDATE tasks SET cancel_requested = 1, updated_at = ? WHERE id = ?').run(now(), id);
+        const r = await cancelTask(id);
+        if (r === 'already_finished') {
+            // 本进程没有这个任务，但 DB 里还是 running → 交给持有者轮询取消
+            if (row.status === 'running' || row.status === 'pending')
+                return { ok: true, result: 'requested' };
             throw Object.assign(new Error('任务已终态，无需取消'), { statusCode: 400 });
+        }
         return { ok: true, result: r };
     });
     route('DELETE', '/tasks/:id', async ({ params }) => {
@@ -2741,7 +2750,9 @@ function defineRoutes(llm) {
         if (!row)
             throw Object.assign(new Error('计划不存在'), { statusCode: 404 });
         if (row.status === 'running') {
-            throw Object.assign(new Error('该计划正在执行中，请等待本次执行结束后再试'), { statusCode: 409 });
+            // 批次 4：运行中再触发 → 排队一次（合并），完成后自动补跑；不再直接 409 丢弃
+            await db.prepare('UPDATE plans SET pending_run = 1, updated_at = ? WHERE id = ? AND pending_run = 0').run(now(), id);
+            return { ok: true, queued: true };
         }
         // 占位与终态由 executePlan 负责；这里不再"先置 running"，否则执行体覆盖异常会让状态永久卡住
         setImmediate(() => { executePlan(id).catch((e) => console.error(`[plan #${id}] 执行失败：`, e.message)); });

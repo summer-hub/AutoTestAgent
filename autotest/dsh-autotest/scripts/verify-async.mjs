@@ -156,6 +156,46 @@ console.log('\n— 取消落库 —');
   check(c3.status === 404, '不存在的计划 → 404', `status=${c3.status}`);
 }
 
+// ---------- 5. 计划排队（运行中重复触发 → 合并一次补跑） ----------
+console.log('\n— 计划排队 —');
+{
+  const t = now();
+  const ins = await db.prepare(
+    `INSERT INTO plans (plan_no, name, type, scope, device_ids, status, fail_policy, script_mode, progress, progress_note, error, cancel_requested, pending_run, created_at, updated_at)
+     VALUES ('PLAN-VERIFY-QUEUE', '排队自检', 'immediate', '{}', '[]', 'running', 'continue', '', 1, '', '', 0, 0, ?, ?)`,
+  ).run(t, t);
+  const planId = Number(ins.lastInsertRowid);
+  const r1 = await raw('POST', `/api/autotest/plans/${planId}/run`);
+  check(r1.status === 200 && r1.json?.queued === true, '★ 运行中再次触发 → 200 且 queued=true（不再 409 丢弃）', `status=${r1.status}`);
+  const row1 = await db.prepare('SELECT pending_run FROM plans WHERE id = ?').get(planId);
+  check(Number(row1?.pending_run) === 1, 'pending_run=1（完成后由 finally 消费并补跑一次）', `pending=${row1?.pending_run}`);
+  const r2 = await raw('POST', `/api/autotest/plans/${planId}/run`);
+  const row2 = await db.prepare('SELECT pending_run FROM plans WHERE id = ?').get(planId);
+  check(r2.status === 200 && Number(row2?.pending_run) === 1, '★ 多次触发合并为一次排队（不会堆积）', `pending=${row2?.pending_run}`);
+}
+
+// ---------- 6. 任务取消跨进程（请求落库） ----------
+console.log('\n— 任务取消落库 —');
+{
+  const t = now();
+  const ins = await db.prepare(
+    `INSERT INTO tasks (task_no, type, title, library_id, input, trace, status, progress, cancel_requested, created_at, updated_at)
+     VALUES ('TASK-VERIFY-CANCEL', 'generate', '取消自检', NULL, '{}', '', 'running', 10, 0, ?, ?)`,
+  ).run(t, t);
+  const taskId = Number(ins.lastInsertRowid);
+  const r = await raw('POST', `/api/autotest/tasks/${taskId}/cancel`);
+  check(r.status === 200 && r.json?.result === 'requested', '★ 任务跑在别的 worker → 返回 requested（而不是 already_finished）', `result=${r.json?.result}`);
+  const row = await db.prepare('SELECT cancel_requested FROM tasks WHERE id = ?').get(taskId);
+  check(Number(row?.cancel_requested) === 1, '★ tasks.cancel_requested=1（持有运行的 worker 会轮询到并 abort）', `flag=${row?.cancel_requested}`);
+  // 重试清理取消标记，避免新一轮一启动就被取消
+  await db.prepare(`UPDATE tasks SET status='cancelled' WHERE id = ?`).run(taskId);
+  const retry = await raw('POST', `/api/autotest/tasks/${taskId}/retry`);
+  const after = await db.prepare('SELECT cancel_requested, status FROM tasks WHERE id = ?').get(taskId);
+  check(retry.status === 200 && Number(after?.cancel_requested) === 0, '★ 重试把 cancel_requested 清 0（不会一启动就自杀）',
+    `flag=${after?.cancel_requested} status=${after?.status}`);
+  await new Promise((r2) => setTimeout(r2, 1200)); // 让 stub llm 的任务快速失败的 lane 收尾
+}
+
 server.close();
 console.log(`\n${fail === 0 ? '✅' : '❌'} 失败 ${fail} 项`);
 process.exit(fail === 0 ? 0 : 1);

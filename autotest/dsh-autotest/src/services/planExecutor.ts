@@ -61,10 +61,13 @@ export async function executePlan(planId: number): Promise<void> {
   // 否则连点两次「立即执行」、或 cron 触发与手动触发重叠时，同一计划会在真机上跑两份
   // （设备争抢 + 执行记录翻倍）。
   const claim = await db.prepare(
-    `UPDATE plans SET status='running', error='', progress=2, progress_note='准备中…', cancel_requested=0, updated_at=? WHERE id=? AND status <> 'running'`,
+    `UPDATE plans SET status='running', error='', progress=2, progress_note='准备中…', cancel_requested=0, pending_run=0, updated_at=? WHERE id=? AND status <> 'running'`,
   ).run(t, planId);
   if (!Number(claim.changes)) {
-    console.warn(`[plan #${planId}] 已有实例在执行中，本次触发跳过`);
+    // 批次 4：运行中再次触发（cron 重入 / 手动重复点击）→ 记一次 pending，完成后自动补跑。
+    // 旧行为是直接丢弃并只打日志：定时计划跑得比周期慢时，触发会被静默吞掉。
+    const marked = await db.prepare(`UPDATE plans SET pending_run = 1, updated_at = ? WHERE id = ? AND pending_run = 0`).run(t, planId);
+    console.warn(`[plan #${planId}] 已有实例在执行中，本次触发已排队（${Number(marked.changes) ? '新排队' : '已有排队，合并'}）`);
     return;
   }
 
@@ -88,6 +91,17 @@ export async function executePlan(planId: number): Promise<void> {
   } finally {
     // 设备租约兜底释放：正常路径在 runPlanOnce 末尾也会释放，这里覆盖异常/提前 return
     try { await releaseDeviceLeaseByOwner(`plan:${planId}`); } catch { /* 释放失败不影响结果 */ }
+    // 批次 4：排队补跑（合并语义：pending_run 只记一次，多次触发补跑一次）
+    try {
+      const pending = await db.prepare('SELECT pending_run FROM plans WHERE id = ?').get<{ pending_run: number }>(planId);
+      if (Number(pending?.pending_run ?? 0) === 1) {
+        await db.prepare('UPDATE plans SET pending_run = 0, updated_at = ? WHERE id = ?').run(now(), planId);
+        console.log(`[plan #${planId}] 排队中的触发开始补跑`);
+        setImmediate(() => {
+          void executePlan(planId).catch((e) => console.error(`[plan #${planId}] 排队补跑失败：`, (e as Error).message));
+        });
+      }
+    } catch { /* 补跑读取失败不影响本次结果 */ }
   }
 }
 

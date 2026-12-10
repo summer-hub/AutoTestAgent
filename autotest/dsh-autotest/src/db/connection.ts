@@ -531,6 +531,8 @@ export async function ensureReady(): Promise<void> {
               'plans:cancel_requested': 'ALTER TABLE plans ADD COLUMN cancel_requested INTEGER NOT NULL DEFAULT 0',
               'devices:exec_lease_owner': "ALTER TABLE devices ADD COLUMN exec_lease_owner TEXT NOT NULL DEFAULT ''",
               'devices:exec_lease_until': 'ALTER TABLE devices ADD COLUMN exec_lease_until TEXT NULL',
+              'tasks:cancel_requested': 'ALTER TABLE tasks ADD COLUMN cancel_requested INTEGER NOT NULL DEFAULT 0',
+              'plans:pending_run': 'ALTER TABLE plans ADD COLUMN pending_run INTEGER NOT NULL DEFAULT 0',
             };
             await query(ddl[`${table}:${col}`], []);
           }

@@ -280,6 +280,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   trace_id TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending',
   progress INTEGER NOT NULL DEFAULT 0,
+  -- 批次 4：取消请求落库（多 worker / 重启后仍可取消）
+  cancel_requested INTEGER NOT NULL DEFAULT 0,
   result_summary TEXT NULL,
   error TEXT NULL,
   created_at TEXT NOT NULL,
@@ -305,6 +307,8 @@ CREATE TABLE IF NOT EXISTS plans (
   error TEXT NOT NULL DEFAULT '',
   -- 批次 4：取消请求落库（多 worker / 重启后仍可取消）
   cancel_requested INTEGER NOT NULL DEFAULT 0,
+  -- 批次 4：运行中再收到触发时排队一次（完成后自动补跑，不并发）
+  pending_run INTEGER NOT NULL DEFAULT 0,
   baseline_id INTEGER NULL,
   baseline_mode TEXT NOT NULL DEFAULT 'latest',
   last_run_at TEXT NULL,

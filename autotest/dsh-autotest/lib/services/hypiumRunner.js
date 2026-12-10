@@ -31,17 +31,56 @@ export function killProcessTree(pid) {
  *   1. `AUTOTEST_PYTHON`（显式指定，最高优先级，可写 `py -3.10` 这类带参数形式）
  *   2. PATH 上的 python / python3
  *   3. Windows 的 py 启动器（py -3.10 / py -3 / py）
+ *   4. `py -0p` 列出的绝对路径 + 常见安装目录（批次 4：启动器注册可能失效）
+ *
  * 全局安装的 hypium 常常只装在某个具体版本里（本机：python=3.13 没有 hypium，
  * hypium 6.1.0.210 只在 Python310），所以**必须探测 hypium 而不是只看 python 是否存在**。
+ * 另外 `py -3.10` 依赖启动器的版本注册：机器上装了新版 Python 后，旧版本可能仍可用但
+ * 启动器已找不到它（实测：py -3.10 报 "No suitable Python runtime found"，而
+ * D:\Programs\Python\Python310\python.exe 里 hypium 好好的）。所以候选里必须有绝对路径。
  */
 function pythonCandidates() {
     const out = [];
+    const seen = new Set();
+    const push = (parts) => {
+        const key = parts.join(' ').toLowerCase();
+        if (!parts[0] || seen.has(key))
+            return;
+        seen.add(key);
+        out.push(parts);
+    };
     const explicit = (process.env.AUTOTEST_PYTHON || '').trim();
     if (explicit)
-        out.push(explicit.split(/\s+/));
-    out.push(['python'], ['python3']);
-    if (process.platform === 'win32')
-        out.push(['py', '-3.10'], ['py', '-3'], ['py']);
+        push(explicit.split(/\s+/));
+    push(['python']);
+    push(['python3']);
+    if (process.platform === 'win32') {
+        for (const v of ['-3.10', '-3.11', '-3.12', '-3'])
+            push(['py', v]);
+        push(['py']);
+        // 启动器仍可用时，`py -0p` 能列出真实安装路径（launcher 失效时这段拿不到东西，退化为下面的目录探测）
+        try {
+            const r = spawnSync('py', ['-0p'], { encoding: 'utf8', timeout: 8000 });
+            for (const line of String(r.stdout ?? '').split(/\r?\n/)) {
+                const m = line.match(/([A-Za-z]:\\[^\s]+?python\.exe)/i);
+                if (m)
+                    push([m[1]]);
+            }
+        }
+        catch { /* 没有启动器就跳过 */ }
+        // 常见安装目录（含本机实测布局 D:\Programs\Python\Python310）
+        const roots = [
+            'D:\\Programs\\Python\\Python310',
+            'C:\\Programs\\Python\\Python310',
+            `${process.env.LOCALAPPDATA ?? ''}\\Programs\\Python\\Python310`,
+        ];
+        for (const root of roots) {
+            if (!root || root.startsWith('\\'))
+                continue;
+            for (const name of ['python.exe', 'python3.exe'])
+                push([path.join(root, name)]);
+        }
+    }
     return out;
 }
 /** 探测一个解释器：能否运行、版本、是否装了 hypium。 */

@@ -41,7 +41,25 @@ function pump(key) {
     updateLaneGauges();
     const controller = new AbortController();
     controllers.set(next.id, controller);
+    // 批次 4：跨进程取消 —— 取消请求落库（tasks.cancel_requested），本进程每 3 秒对齐一次。
+    // 旧实现只有进程内 AbortController：多 worker 下从另一个 worker 点取消完全无效。
+    void getDb().prepare('UPDATE tasks SET cancel_requested = 0 WHERE id = ?').run(next.id).catch(() => { });
+    const cancelPoll = setInterval(() => {
+        void (async () => {
+            try {
+                const row = await getDb().prepare('SELECT cancel_requested FROM tasks WHERE id = ?')
+                    .get(next.id);
+                if (Number(row?.cancel_requested ?? 0) === 1 && !controller.signal.aborted) {
+                    console.warn(`[task #${next.id}] 收到取消请求（DB），中止执行`);
+                    controller.abort();
+                }
+            }
+            catch { /* 轮询失败不影响执行 */ }
+        })();
+    }, 3000);
+    cancelPoll.unref?.();
     void runTask(next.id, next.llm, controller.signal).finally(() => {
+        clearInterval(cancelPoll);
         controllers.delete(next.id);
         if (lane.running === next.id)
             lane.running = null;
