@@ -54,6 +54,7 @@ import { ATTRIBUTIONS, createTicket, decideTicket, listTickets, loadTicket, upda
 import { generateIssueReport, getReport, getReportByIssue, getReportMarkdown, listReports, } from '../services/analysisReport.js';
 import { bindCaseScript, confirmBinding, listBindings, refreshBindingStatuses, unbindCaseScript } from '../services/scriptBinding.js';
 import { formatCaseNo, nextCaseSeq } from '../services/caseNumbering.js';
+import { isPrimaryWorker } from '../services/roles.js';
 import { canConfirm, loadEntriesFromDisk, rebuildIndex, renderInjection, retrieve, saveEntry, wikiRoot, sediteFromQueue, } from '../services/knowledge.js';
 import { bindingTraceLine, deleteBinding, externalCmdAvailable, JSONRPC, listResolvedBindings, mcpInitializeResult, mcpTools, rpcError, rpcResult, STAGES, upsertBinding, } from '../services/agentBinding.js';
 import { detectPython, runHypiumModule, probePythons, describePythonProbe } from '../services/hypiumRunner.js';
@@ -490,7 +491,12 @@ function defineRoutes(llm) {
         return;
     defineRoutes.done = true;
     // ---- health ----（免鉴权：LB 探活与桌面端就绪探测用）
-    route('GET', '/health', async () => ({ ok: true, service: 'dsh-autotest', version: PKG_VERSION, db: dbMode(), routes: routes.length, time: new Date().toISOString() }), { authOpen: true });
+    // primary：本进程是否在跑调度类任务（批次 4）。集群里应当恰好有一个 worker 为 true ——
+    // 若全部 false，说明指派链路断了（旧实现 worker 1 崩溃后就是这样，定时任务永久停摆）。
+    route('GET', '/health', async () => ({
+        ok: true, service: 'dsh-autotest', version: PKG_VERSION, db: dbMode(), routes: routes.length,
+        primary: isPrimaryWorker(), pid: process.pid, time: new Date().toISOString(),
+    }), { authOpen: true });
     // A3（设计 §13.2/§13.3）：分离部署 runtime config。前端启动时读取，用于跨域拓扑下
     // 指定 apiBase/wsBase（AUTOTEST_PUBLIC_API_BASE / AUTOTEST_PUBLIC_WS_BASE，缺省空串 =
     // 同源默认）。authOpen：拓扑探测先于登录，不依赖密钥；无敏感信息（只有地址与特性开关）。

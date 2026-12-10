@@ -1,10 +1,31 @@
 // Hypium 脚本运行器：python main.py <module> 单用例真机执行 + xdevice 结果解析
 // 供 执行计划(planExecutor) 与 自动化脚本页单脚本执行(/scripts/run) 共用
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
+/**
+ * 杀掉整棵进程树（超时/取消时用）。
+ *
+ * 为什么需要：Windows 上 python/hvigorw 会再拉起 hdc / java / node 子进程，
+ * 只 kill 直接子进程会留下孤儿 —— 它们继续占着真机，下一条用例 `hdc` 连不上设备，
+ * 表现为"超时之后所有执行都失败"，看起来像设备问题。
+ * Windows 用 `taskkill /T /F`（树杀），POSIX 退化为 kill 直接子进程（尽力而为）。
+ */
+export function killProcessTree(pid) {
+    if (!pid)
+        return;
+    try {
+        if (process.platform === 'win32') {
+            spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', timeout: 10_000 });
+        }
+        else {
+            process.kill(pid, 'SIGKILL');
+        }
+    }
+    catch { /* 进程可能已退出 */ }
+}
 /**
  * 候选解释器（按优先级）：
  *   1. `AUTOTEST_PYTHON`（显式指定，最高优先级，可写 `py -3.10` 这类带参数形式）
@@ -101,8 +122,31 @@ export async function runHypiumModule(pythonCmd, projDir, moduleStem, timeoutMs)
     try {
         // pythonCmd 可能带参数（如 `py -3.10`），必须拆开传，不能整串当可执行文件
         const [head, ...pre] = pythonCmd.split(/\s+/).filter(Boolean);
-        const r = await execFileAsync(head, [...pre, 'main.py', moduleStem], { cwd: projDir, timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024 });
-        stdout = (r.stdout || '') + (r.stderr || '');
+        stdout = await new Promise((resolve, reject) => {
+            let timedOut = false;
+            let timer;
+            const child = execFile(head, [...pre, 'main.py', moduleStem], { cwd: projDir, maxBuffer: 32 * 1024 * 1024 }, (err, out, errOut) => {
+                if (timer)
+                    clearTimeout(timer);
+                const merged = (out || '') + (errOut || '');
+                if (err) {
+                    // 超时是我们自己判的（execFile 不再设 timeout：它只会杀直接子进程，留下孤儿占着真机）
+                    reject(Object.assign(err, {
+                        stdout: merged, stderr: '',
+                        killed: timedOut || err.killed === true,
+                        signal: timedOut ? 'timeout' : err.signal,
+                    }));
+                    return;
+                }
+                resolve(merged);
+            });
+            timer = setTimeout(() => {
+                timedOut = true;
+                killProcessTree(child.pid);
+            }, timeoutMs);
+            child.on('error', () => { if (timer)
+                clearTimeout(timer); });
+        });
     }
     catch (e) {
         const err = e;

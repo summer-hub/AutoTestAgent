@@ -34,7 +34,10 @@ console.log('— 可自动化（auto）的充要条件 —');
   eq(v.question, '', 'auto 不需要问人（question 为空）');
   eq(classifyAutomation(tri({ testability: 'B', patchApproved: true })).decision, 'auto', '★ B 类且补丁已批准 → auto');
   eq(classifyAutomation(tri({ testability: 'C', patchApproved: true })).decision, 'auto', '★ C 类且补丁已批准 → auto');
-  eq(classifyAutomation(tri({ testability: '' })).decision, 'auto', '未判定可测性时不因它阻塞（只要断言与依赖都满足）');
+  const unjudged = classifyAutomation(tri({ testability: '' }));
+  eq([unjudged.decision, unjudged.blockers], ['human', ['untestable_unjudged']],
+    '★ 未判定可测性 → 不进 auto（未判定 ≠ 可自动化）');
+  check(unjudged.question.includes('人工'), '并给出可执行处置（进人工队列）', unjudged.question);
 }
 
 // ---------- 2. 各类阻塞 ----------
@@ -128,7 +131,7 @@ console.log('\n— 验收项：每条用例都有明确归属 —');
   // R3 起为 12 种：原 9 种 + env_blocked / resource_missing / toolchain_missing。
   // 三者是链头（克隆→依赖→构建→装包→资源）出问题时的归属，不新增就会笼统算成
   // external_dep，人不知道该修工具链还是补资源。
-  eq(Object.keys(BLOCKER_LABEL).length, 12, '阻塞类别共 12 种（原 9 种 + R3 三种环境/资源类）');
+  eq(Object.keys(BLOCKER_LABEL).length, 13, '阻塞类别共 13 种（原 12 种 + 未判定可测性）');
   for (const s of ['env_blocked', 'resource_missing', 'toolchain_missing']) {
     check(!!BLOCKER_LABEL[s], `R3 新类别有标签：${s}`, BLOCKER_LABEL[s]);
   }

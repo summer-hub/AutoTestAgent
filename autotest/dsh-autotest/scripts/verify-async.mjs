@@ -1,0 +1,119 @@
+// 批次 4 自检：进程模型（调度角色可被指派 / 超时能杀掉整棵进程树）。
+//
+// 背景：
+//   1) 旧实现用 `cluster.worker.id === 1` 判断"谁跑定时任务"。worker 1 崩溃后集群用新 id 重启，
+//      再没有进程满足条件 —— 定时计划/归档/设备扫描/僵死清理永久停摆，且日志里看不出来。
+//      现在由主进程指派，并且 /health 暴露 primary 供运维与自检断言。
+//   2) 超时只 kill 直接子进程，Windows 上 python/hvigorw 拉起的 hdc 等成为孤儿，
+//      继续占着真机，导致"超时之后的所有执行都连不上设备"。
+//
+// 用法：npm run build && npm run verify:async
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'autotest-async-'));
+process.env.AUTOTEST_DB_MODE = 'sqlite';
+process.env.AUTOTEST_DATA_DIR = tmpDir;
+delete process.env.AUTOTEST_MYSQL_URL;
+
+let fail = 0;
+const check = (ok, label, extra = '') => {
+  if (!ok) fail++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${extra ? `  ${extra}` : ''}`);
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const { makeApiHandler } = await import('../lib/api/http.js');
+const { markPrimary } = await import('../lib/services/roles.js');
+const { killProcessTree } = await import('../lib/services/hypiumRunner.js');
+const { ensureReady } = await import('../lib/db/connection.js');
+await ensureReady();
+
+const handler = makeApiHandler(async () => { throw new Error('自检桩：不应调用 LLM'); });
+const server = http.createServer((req, res) => { void handler(req, res); });
+server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); });
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const port = server.address().port;
+const BASE = `http://127.0.0.1:${port}/api/autotest`;
+console.log(`— 自检服务：${BASE} —\n`);
+
+async function raw(method, urlPath, body) {
+  return new Promise((resolve, reject) => {
+    const payload = body === undefined ? null : JSON.stringify(body);
+    const req = http.request(
+      { host: '127.0.0.1', port, method, path: urlPath, agent: false, headers: payload ? { 'Content-Type': 'application/json' } : {} },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          let json = null;
+          try { json = JSON.parse(text); } catch { /* 非 JSON */ }
+          resolve({ status: res.statusCode, text, json });
+        });
+      },
+    );
+    req.on('error', reject);
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+// ---------- 1. 调度角色：可指派、可观测 ----------
+console.log('— 调度角色 —');
+{
+  markPrimary(true);
+  const on = await raw('GET', '/api/autotest/health');
+  check(on.status === 200 && on.json?.primary === true, '★ primary 角色可被设置，/health 如实暴露',
+    `primary=${on.json?.primary}`);
+  markPrimary(false);
+  const off = await raw('GET', '/api/autotest/health');
+  check(off.json?.primary === false, '未承担调度的进程 primary=false（运维据此判断指派是否失败）');
+  check(on.json?.pid === process.pid, '/health 带 pid（可定位具体 worker）', `pid=${on.json?.pid}`);
+}
+
+// ---------- 2. 超时要杀整棵进程树，而不是只杀直接子进程 ----------
+console.log('\n— 进程树终止 —');
+{
+  const pidFile = path.join(tmpDir, 'grandchild.pid');
+  // 父进程：拉起一个孙进程（写自己的 pid 后常驻），父进程自己也常驻
+  const script = [
+    "const { spawn } = require('node:child_process');",
+    "const g = spawn(process.execPath, ['-e', 'require(\"node:fs\").writeFileSync(process.argv[1], String(process.pid)); setInterval(()=>{}, 1000)', process.argv[1]], { stdio: 'ignore' });",
+    'setInterval(()=>{}, 1000);',
+  ].join('\n');
+  const parent = spawn(process.execPath, ['-e', script, pidFile], { stdio: 'ignore' });
+  let grandchildPid = 0;
+  for (let i = 0; i < 100 && !grandchildPid; i++) {
+    await sleep(100);
+    try {
+      const n = Number(fs.readFileSync(pidFile, 'utf8').trim());
+      if (Number.isInteger(n) && n > 0) grandchildPid = n;
+    } catch { /* 还没写出来 */ }
+  }
+  check(grandchildPid > 0, '准备：父进程已拉起孙进程', `parent=${parent.pid} grandchild=${grandchildPid}`);
+
+  const alive = (pid) => {
+    try { process.kill(pid, 0); return true; } catch { return false; }
+  };
+  killProcessTree(parent.pid);
+  let dead = false;
+  for (let i = 0; i < 100; i++) {
+    await sleep(100);
+    if (!alive(parent.pid) && !alive(grandchildPid)) { dead = true; break; }
+  }
+  const parentAlive = alive(parent.pid);
+  const grandAlive = grandchildPid > 0 && alive(grandchildPid);
+  check(!parentAlive, '直接子进程已退出', `parentAlive=${parentAlive}`);
+  check(!grandAlive, '★ 孙进程也被杀掉（Windows taskkill /T；只杀直接子进程会留孤儿占真机）',
+    `grandchildAlive=${grandAlive}`);
+  check(dead, '父子进程都在超时窗口内收敛');
+  if (grandAlive) { try { process.kill(grandchildPid, 'SIGKILL'); } catch { /* 清理 */ } }
+}
+
+server.close();
+console.log(`\n${fail === 0 ? '✅' : '❌'} 失败 ${fail} 项`);
+process.exit(fail === 0 ? 0 : 1);

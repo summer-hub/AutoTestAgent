@@ -67,9 +67,14 @@ export async function startScheduler(): Promise<void> {
       .catch((e) => console.warn('[autotest] 仓库对账失败：', (e as Error).message));
   }));
   // 每 5 分钟：收拾长时间不再推进的 running 任务/计划（进程被强杀留下的僵死状态）
+  // 阈值必须显著大于「单条用例最长执行时间 × 重试次数」，否则会把正在跑的长任务误判成僵死：
+  // 默认 10 分钟/次 × 3 次重试 = 30 分钟，正好等于旧阈值 —— 计划跑到第 3 次重试就会被别的 worker 清掉。
+  // 所以默认 90 分钟，并允许用 settings 的 exec.staleIdleMinutes 覆盖。
   backgroundJobs.push(cron.schedule('*/5 * * * *', () => {
-    reapStaleRuns({ maxIdleMinutes: 30, reason: '执行进程已中断' })
-      .then((r) => { if (r.tasks > 0 || r.plans > 0) console.warn(`[autotest] 清理僵死运行态：任务 ${r.tasks} / 计划 ${r.plans}`); })
+    const idle = Number(getSetting('exec.staleIdleMinutes', 90));
+    const maxIdleMinutes = Number.isFinite(idle) && idle > 0 ? idle : 90;
+    reapStaleRuns({ maxIdleMinutes, reason: '执行进程已中断' })
+      .then((r) => { if (r.tasks > 0 || r.plans > 0) console.warn(`[autotest] 清理僵死运行态（空闲 > ${maxIdleMinutes} 分钟）：任务 ${r.tasks} / 计划 ${r.plans}`); })
       .catch((e) => console.warn('[autotest] 僵死运行态清理失败：', (e as Error).message));
   }));
 }

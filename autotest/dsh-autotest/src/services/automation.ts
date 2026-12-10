@@ -163,7 +163,14 @@ export function classifyAutomation(input: TriageInput, opts: { maxDurationSec?: 
   }
 
   // ④ flaky：最近若干次里既有通过又有失败
-  const recent = input.recentResults.slice(-flakyWindow);
+  //    executions.status 的枚举是 passed/failed；历史数据里也有中文写法，两种都归一后再比
+  const normalizeResult = (s: string): 'passed' | 'failed' | null => (
+    s === 'passed' || s === '通过' ? 'passed' : s === 'failed' || s === '失败' ? 'failed' : null
+  );
+  const recent = (input.recentResults as unknown as string[])
+    .slice(-flakyWindow)
+    .map(normalizeResult)
+    .filter((x): x is 'passed' | 'failed' => x !== null);
   if (recent.length >= 2 && recent.includes('passed') && recent.includes('failed')) {
     blockers.push('flaky');
     reasons.push(`最近 ${recent.length} 次执行结果不一致（${recent.join('/')}）`);

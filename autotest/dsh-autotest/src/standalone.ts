@@ -31,6 +31,7 @@ import { decryptSecret } from './services/crypto.js';
 import { makeApiHandler } from './api/http.js';
 import { makeDirectLlm } from './services/llmDirect.js';
 import { startScheduler, stopAllSchedulers } from './services/scheduler.js';
+import { markPrimary } from './services/roles.js';
 import { stopAllTaskLanes } from './services/taskLane.js';
 import { makeStaticHandler } from './static.js';
 import { handleWsUpgrade, stopAllWs } from './api/ws.js';
@@ -145,6 +146,68 @@ async function shutdown(signal: string): Promise<void> {
   process.exit(0);
 }
 
+// ---------- 调度角色（primary） ----------
+
+let primaryRole = false;
+let primaryStarted = false;
+let bootReady = false;
+/** 指派可能早于 boot 完成（主进程在 worker online 时就发消息）：先存着，boot 末尾再执行 */
+let pendingPrimary: string | null = null;
+
+/** 启动维护（迁移 / 对账 / 启动清理）：只由 primary 执行一次。 */
+async function runStartupMaintenance(): Promise<void> {
+  try {
+    const migrated = await migrateRepoSubpaths();
+    if (migrated > 0) console.log(`[autotest] 启动迁移：${migrated} 个库的仓库地址已拆出子目录`);
+  } catch (e) {
+    console.warn('[autotest] 仓库地址拆分迁移失败：', (e as Error).message);
+  }
+  try {
+    const changed = await reconcileRepos();
+    if (changed > 0) console.log(`[autotest] 启动对账：${changed} 个库的同步状态已清空`);
+  } catch (e) {
+    console.warn('[autotest] 启动对账失败：', (e as Error).message);
+  }
+  const notice = workspaceNotice();
+  if (notice) console.warn(`[autotest] ${notice}`);
+  try {
+    await reapOnStartup();
+  } catch (e) {
+    console.warn('[autotest] 启动清理失败：', (e as Error).message);
+  }
+}
+
+/**
+ * 接管调度类任务（定时计划 / 归档 / 统计预热 / 设备扫描 / 僵死清理）。
+ * 单进程模式由 boot() 直接调用；集群模式由主进程指派（保证集群内任意时刻恰好一个）。
+ */
+async function becomePrimary(from: string): Promise<void> {
+  if (primaryStarted || shuttingDown) return;
+  pendingPrimary = from;
+  // boot 未完成时不能动 DB/调度器（消息可能先于 ensureReady 到达）
+  if (!bootReady) return;
+  pendingPrimary = null;
+  primaryStarted = true;
+  primaryRole = true;
+  markPrimary(true);
+  console.log(`[autotest] 本进程承担调度类任务（${from}，worker=${cluster.worker?.id ?? 'single'}）`);
+  await runStartupMaintenance();
+  try {
+    await startScheduler();
+  } catch (e) {
+    console.error('[autotest] 调度器启动失败：', (e as Error).message);
+  }
+}
+
+// 集群 worker：监听主进程指派。必须在模块加载期就注册，避免 online→消息 早于监听而丢失。
+if (cluster.worker) {
+  process.on('message', (msg: unknown) => {
+    if ((msg as { type?: string } | null)?.type === 'autotest:become-primary') {
+      void becomePrimary(`主进程指派（${new Date().toISOString()}）`);
+    }
+  });
+}
+
 // ---------- 工作进程 / 单进程：启动 + 监听 ----------
 
 async function boot(): Promise<void> {
@@ -163,29 +226,10 @@ async function boot(): Promise<void> {
   installTelemetry();
   logSkillLockSummary();
 
-  // 4. 启动维护：仅 worker 1（单进程时就是本进程）执行，避免多进程重复迁移 / 重复清理
-  const isPrimaryWorker = (cluster.worker?.id ?? 1) === 1;
-  if (isPrimaryWorker) {
-    try {
-      const migrated = await migrateRepoSubpaths();
-      if (migrated > 0) console.log(`[autotest] 启动迁移：${migrated} 个库的仓库地址已拆出子目录`);
-    } catch (e) {
-      console.warn('[autotest] 仓库地址拆分迁移失败：', (e as Error).message);
-    }
-    try {
-      const changed = await reconcileRepos();
-      if (changed > 0) console.log(`[autotest] 启动对账：${changed} 个库的同步状态已清空`);
-    } catch (e) {
-      console.warn('[autotest] 启动对账失败：', (e as Error).message);
-    }
-    const notice = workspaceNotice();
-    if (notice) console.warn(`[autotest] ${notice}`);
-    try {
-      await reapOnStartup();
-    } catch (e) {
-      console.warn('[autotest] 启动清理失败：', (e as Error).message);
-    }
-  }
+  // 4. 调度类任务的角色由**主进程指派**（见 becomePrimary）——
+  //    旧实现用 `worker.id === 1`：worker 1 崩溃后集群用新 id 重启，
+  //    于是再没有进程满足条件，定时计划/归档/设备扫描/僵死清理会**永久停摆**且无人察觉。
+  //    启动维护（迁移/对账/启动清理）也归到 primary 里，保证只执行一次。
 
   // 5. HTTP 服务：API + 前端 SPA
   const llm = makeDirectLlm();
@@ -259,13 +303,12 @@ async function boot(): Promise<void> {
     process.stdout.write(`AUTOTEST_LISTENING=${actualPort}\n`);
   }
 
-  // 8. 调度器（定时计划 / 归档 / 统计预热 / 设备扫描 / 僵死清理）：仅 worker 1
-  if (isPrimaryWorker) {
-    try {
-      await startScheduler();
-    } catch (e) {
-      console.error('[autotest] 调度器启动失败：', (e as Error).message);
-    }
+  // 8. 角色：单进程模式直接接管调度类任务；集群模式等主进程指派（runPrimary → become-primary）
+  bootReady = true;
+  if (!cluster.worker) {
+    await becomePrimary('单进程模式');
+  } else if (pendingPrimary) {
+    await becomePrimary(pendingPrimary); // 指派早于 boot 完成：现在补执行
   }
 
   // 9. 信号与兜底
@@ -285,13 +328,41 @@ async function boot(): Promise<void> {
 // ---------- 主进程：fork workers ----------
 
 function runPrimary(workers: number): void {
-  console.log(`[autotest] 集群模式启动：${workers} 个 worker（CPU ${os.availableParallelism()} 核，db=${detectDbMode()}）；调度类任务仅在 worker 1 运行`);
+  console.log(`[autotest] 集群模式启动：${workers} 个 worker（CPU ${os.availableParallelism()} 核，db=${detectDbMode()}）；调度类任务由主进程指派其中一个 worker 承担`);
   const budget = { count: 0, windowStart: Date.now() };
   const MAX_RESPAWN_PER_MIN = 10;
-  for (let i = 0; i < workers; i++) cluster.fork();
+  /** 当前承担调度类任务的 worker id（主进程视角，worker 重启后 id 会变，必须重新指派） */
+  let primaryId: number | null = null;
+
+  /**
+   * 指派 primary：保证集群内任意时刻恰好一个 worker 在跑调度类任务。
+   * 旧实现按 `worker.id === 1` 判定 —— worker 1 崩溃后新 worker 拿到的是新 id，
+   * 于是再也没有进程跑定时计划/归档/设备扫描/僵死清理（而且日志里看不出异常）。
+   */
+  const assignPrimary = (): void => {
+    const list = Object.values(cluster.workers ?? {}).filter((w): w is Worker => !!w);
+    if (primaryId !== null && list.some((w) => w.id === primaryId)) return;
+    const next = list[0];
+    if (!next) return;
+    primaryId = next.id ?? null;
+    const send = (): void => {
+      try {
+        next.send({ type: 'autotest:become-primary' });
+        console.log(`[autotest] 指派 worker ${next.id}（pid ${next.process.pid}）承担调度类任务`);
+      } catch { /* worker 正好下线：exit 事件里会重新指派 */ }
+    };
+    if (next.isConnected()) send();
+    else next.once('online', send);
+  };
+
+  for (let i = 0; i < workers; i++) {
+    cluster.fork();
+    assignPrimary();
+  }
 
   cluster.on('exit', (worker, code, signal) => {
     console.error(`[autotest] worker ${worker.process.pid} 退出（code=${code}, signal=${signal}）`);
+    if (worker.id === primaryId) primaryId = null;
     if (shuttingDown) return;
     const now = Date.now();
     if (now - budget.windowStart > 60_000) { budget.windowStart = now; budget.count = 0; }
@@ -302,6 +373,8 @@ function runPrimary(workers: number): void {
     budget.count += 1;
     console.log(`[autotest] 重启 worker（${budget.count}/${MAX_RESPAWN_PER_MIN} 次/分钟）`);
     cluster.fork();
+    // primary 退出后立刻改派给仍存活的 worker（不必等新 worker 上线）
+    assignPrimary();
   });
 
   const stopCluster = (signal: string): void => {

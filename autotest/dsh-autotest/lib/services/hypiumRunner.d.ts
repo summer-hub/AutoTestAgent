@@ -1,3 +1,12 @@
+/**
+ * 杀掉整棵进程树（超时/取消时用）。
+ *
+ * 为什么需要：Windows 上 python/hvigorw 会再拉起 hdc / java / node 子进程，
+ * 只 kill 直接子进程会留下孤儿 —— 它们继续占着真机，下一条用例 `hdc` 连不上设备，
+ * 表现为"超时之后所有执行都失败"，看起来像设备问题。
+ * Windows 用 `taskkill /T /F`（树杀），POSIX 退化为 kill 直接子进程（尽力而为）。
+ */
+export declare function killProcessTree(pid: number | undefined): void;
 /** 优先使用「装了 hypium 的解释器」，其次再退回普通 python。 */
 export interface PythonProbe {
     /** 命令（可含参数，如 `py -3.10`）以空格分隔 */
