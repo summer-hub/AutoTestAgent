@@ -8,6 +8,7 @@ import { getDb, now } from '../db/connection.js';
 import { runTask } from './executor.js';
 import type { LlmCall } from './llmCore.js';
 import { taskLaneEvents, taskLaneQueued, taskLaneRunning } from './metrics.js';
+import { acquireLock } from './runtimeLock.js';
 
 interface QueueItem {
   id: number;
@@ -40,16 +41,65 @@ function updateLaneGauges(): void {
   taskLaneRunning.set({}, running);
 }
 
+/** 正在等待跨进程 lane 锁的 lane（避免每个 tick 叠一个定时器）。 */
+const laneWaiting = new Set<string>();
+const LANE_LOCK_TTL = 10 * 60_000;
+
 function pump(key: string): void {
+  void pumpAsync(key);
+}
+
+/**
+ * 从队列里取下一个任务执行。
+ *
+ * 批次 5：跨进程 lane —— 同库任务必须全局串行（不只是本进程）。
+ * 旧实现只有进程内 Map<laneKey, queue>：两个 worker 各跑一个同库任务，
+ * git 工作区与用例表会互相踩。现在执行前抢 DB 租约 `task-lane:<lane>`，
+ * 抢不到就 5 秒后重试（任务留在队列里，不丢）。
+ */
+async function pumpAsync(key: string): Promise<void> {
   const lane = lanes.get(key);
-  if (!lane || lane.running !== null) return;
+  if (!lane || lane.running !== null || laneWaiting.has(key)) return;
   const next = lane.queue.shift();
   if (next === undefined) {
     lanes.delete(key);
+    updateLaneGauges();
     return;
   }
-  queued.delete(next.id);
+  // 同步占位：pumpAsync 是 async，若等锁期间再次 pump 会拿到同一个 next 并发执行
   lane.running = next.id;
+  updateLaneGauges();
+
+  const lock = await acquireLock(`task-lane:${key}`, `pid:${process.pid}`, LANE_LOCK_TTL);
+  if (!lock) {
+    // 别的进程正在跑同库任务：放回队首，稍后重试（任务不丢、不并发）
+    lane.queue.unshift(next);
+    lane.running = null;
+    updateLaneGauges();
+    laneWaiting.add(key);
+    setTimeout(() => {
+      laneWaiting.delete(key);
+      pump(key);
+    }, 5000).unref?.();
+    return;
+  }
+
+  // 等锁/占位期间可能已被取消：取消只改 DB 状态（queued 集合里的会被 cancelTask 标记），这里必须复查
+  let cancelled = false;
+  try {
+    const row = await getDb().prepare('SELECT status FROM tasks WHERE id = ?').get<{ status: string }>(next.id);
+    cancelled = !row || (row.status !== 'pending' && row.status !== 'running');
+  } catch { /* 读失败按未取消处理，交给 runTask 自己报错 */ }
+  if (cancelled) {
+    queued.delete(next.id);
+    lane.running = null;
+    await lock.release();
+    updateLaneGauges();
+    pump(key);
+    return;
+  }
+
+  queued.delete(next.id);
   taskLaneEvents.inc({ event: 'started' });
   updateLaneGauges();
   const controller = new AbortController();
@@ -70,7 +120,12 @@ function pump(key: string): void {
     })();
   }, 3000);
   cancelPoll.unref?.();
+  // 长任务续期：租约到期前续上，避免同库被别的 worker 插进来
+  const leaseRenew = setInterval(() => { void lock.renew(); }, 2 * 60_000);
+  leaseRenew.unref?.();
   void runTask(next.id, next.llm, controller.signal).finally(() => {
+    clearInterval(leaseRenew);
+    void lock.release();
     clearInterval(cancelPoll);
     controllers.delete(next.id);
     if (lane.running === next.id) lane.running = null;

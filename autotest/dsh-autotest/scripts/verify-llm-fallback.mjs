@@ -240,7 +240,7 @@ console.log('— 单任务 token 预算 —');
 console.log('— 限流（Redis 不可用 → 进程内滑动窗口）—');
 {
   setSetting('exec.llmRatePerMin', 3);
-  resetLlmRateForTest();
+  await resetLlmRateForTest();
   let blocked = null;
   for (let i = 1; i <= 3; i++) await checkLlmRate();
   await checkLlmRate().catch((e) => { blocked = e; });
@@ -248,7 +248,7 @@ console.log('— 限流（Redis 不可用 → 进程内滑动窗口）—');
   check(blocked && blocked.message.includes('3 次/分钟'), '错误信息带上限', blocked?.message);
 
   setSetting('exec.llmRatePerMin', 1);
-  resetLlmRateForTest();
+  await resetLlmRateForTest();
   let blocked2 = null;
   await checkLlmRate();
   await checkLlmRate().catch((e) => { blocked2 = e; });
@@ -307,7 +307,7 @@ console.log('— 限流（Redis 可用 → 两个"节点"共享计数）—');
       try {
         await ensureReady();
         setSetting('exec.llmRatePerMin', m.max);
-        resetLlmRateForTest();
+        await resetLlmRateForTest();
         setSetting('data.redisCache', true);
         setSetting('data.redisUrl', 'redis://127.0.0.1:${port}');
         for (let i = 0; i < m.times; i++) await checkLlmRate();

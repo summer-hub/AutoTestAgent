@@ -1047,6 +1047,23 @@ CREATE TABLE IF NOT EXISTS analysis_reports (
   UNIQUE (report_no)
 );
 CREATE INDEX IF NOT EXISTS idx_analysis_reports_lib ON analysis_reports(library_id, created_at);
+
+-- 批次 5：跨进程协调
+-- runtime_locks：DB 级互斥锁（task lane / 归档 / 扫描等"同一时刻只能一个进程做"的动作）。
+-- 不用 Redis 也能工作；expires_at 兜底进程被强杀（持有者不再续期即自动失效）。
+CREATE TABLE IF NOT EXISTS runtime_locks (
+  name TEXT PRIMARY KEY,
+  owner TEXT NOT NULL,
+  acquired_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+
+-- rate_counters：多 worker 共享的固定窗口计数（LLM 限流在无 Redis 时的兜底）。
+CREATE TABLE IF NOT EXISTS rate_counters (
+  bucket TEXT PRIMARY KEY,
+  window_start INTEGER NOT NULL,
+  cnt INTEGER NOT NULL DEFAULT 0
+);
 `;
 
 /** 建表语句拆分（better-sqlite3 exec 支持多语句，这里仍按分号拆便于逐条容错）。 */

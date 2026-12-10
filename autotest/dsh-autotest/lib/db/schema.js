@@ -1090,6 +1090,23 @@ CREATE TABLE IF NOT EXISTS analysis_reports (
   UNIQUE KEY uk_analysis_reports_no (report_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE INDEX idx_analysis_reports_lib ON analysis_reports(library_id, created_at);
+
+-- 批次 5：跨进程协调
+-- runtime_locks：DB 级互斥锁（task lane / 归档 / 扫描等"同一时刻只能一个进程做"的动作）。
+-- 不用 Redis 也能工作；expires_at 兜底进程被强杀（持有者不再续期即自动失效）。
+CREATE TABLE IF NOT EXISTS runtime_locks (
+  name VARCHAR(191) NOT NULL PRIMARY KEY,
+  owner VARCHAR(128) NOT NULL,
+  acquired_at VARCHAR(32) NOT NULL,
+  expires_at VARCHAR(32) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- rate_counters：多 worker 共享的固定窗口计数（LLM 限流在无 Redis 时的兜底）。
+CREATE TABLE IF NOT EXISTS rate_counters (
+  bucket VARCHAR(191) NOT NULL PRIMARY KEY,
+  window_start BIGINT NOT NULL,
+  cnt INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 `;
 /** 建表语句拆分（MySQL 不允许一条 query 跑多语句）。 */
 export function schemaStatements() {

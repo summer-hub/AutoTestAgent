@@ -11,6 +11,8 @@ import { getSetting } from './settings.js';
 import { startDeviceAutoScan } from './deviceScanner.js';
 import { reconcileRepos } from './gitRepo.js';
 import { reapStaleRuns } from './reaper.js';
+import { purgeExpiredLocks } from './runtimeLock.js';
+import { purgeRateCounters } from './llmLimit.js';
 
 const jobs = new Map<number, cron.ScheduledTask>();
 const backgroundJobs: cron.ScheduledTask[] = [];
@@ -73,6 +75,9 @@ export async function startScheduler(): Promise<void> {
   backgroundJobs.push(cron.schedule('*/5 * * * *', () => {
     const idle = Number(getSetting('exec.staleIdleMinutes', 90));
     const maxIdleMinutes = Number.isFinite(idle) && idle > 0 ? idle : 90;
+    // 批次 5：顺手清理过期跨进程锁与限流窗口（两者都靠 TTL/窗口过期，无需人工干预）
+    void purgeExpiredLocks().catch(() => { /* 忽略 */ });
+    void purgeRateCounters().catch(() => { /* 忽略 */ });
     reapStaleRuns({ maxIdleMinutes, reason: '执行进程已中断' })
       .then((r) => { if (r.tasks > 0 || r.plans > 0) console.warn(`[autotest] 清理僵死运行态（空闲 > ${maxIdleMinutes} 分钟）：任务 ${r.tasks} / 计划 ${r.plans}`); })
       .catch((e) => console.warn('[autotest] 僵死运行态清理失败：', (e as Error).message));
