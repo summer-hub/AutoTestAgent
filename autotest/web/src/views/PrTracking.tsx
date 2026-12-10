@@ -183,11 +183,10 @@ export default function PrTrackingView({ fixedLibraryId }: { fixedLibraryId?: nu
   return (
     <>
       {' '}
-      <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>
-        {' '}
+      <div className="tk-note" style={{ marginTop: 0, marginBottom: 12 }}>
         PR 跟踪 = 同步 PR（GitCode → 本地 git 降级）→ 关联需求/用例 → 从 merge 或 head 建基线 → 派生测试状态。
         测试状态从基线的执行现算（§7.3），PR 表不自维护；merge commit 拿不到留空，不编造。
-      </div>{' '}
+      </div>
       {error && <div className="error">{error}</div>}
       {msg && (
         <div className="ok" style={{ marginBottom: 10 }}>
@@ -195,17 +194,12 @@ export default function PrTrackingView({ fixedLibraryId }: { fixedLibraryId?: nu
         </div>
       )}
       {/* 同步栏 */}
-      <div
-        className="card"
-        style={{
-          padding: '12px 16px',
-          marginBottom: 12,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          flexWrap: 'wrap',
-        }}
-      >
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">01 / PR Sync</span>
+          <span className="t">PR 跟踪</span>
+        </div>
+        <div className="tk-toolbar" style={{ padding: '10px 14px', borderBottom: '1px solid var(--tk-hairline)' }}>
         {' '}
         {!fixedLibraryId && (
           <select
@@ -290,6 +284,7 @@ export default function PrTrackingView({ fixedLibraryId }: { fixedLibraryId?: nu
           </tbody>{' '}
         </table>
       )}
+      </section>
       {/* 详情抽屉 */}
       {detail && (
         <div

@@ -114,20 +114,23 @@ export default function RepoBrowser({ mode, taskType, targetLibId, initialTab, o
       <div style={{
         position: 'relative', zIndex: 1, width: 920, maxWidth: 'calc(100vw - 48px)',
         height: mode === 'input' ? undefined : 640, maxHeight: 'calc(100vh - 48px)',
-        background: 'var(--panel)', border: '1px solid var(--border2)', borderRadius: 2,
+        background: 'var(--tk-bg-raised)', border: '1px solid var(--tk-hairline-strong)', borderRadius: 2,
         boxShadow: '0 24px 80px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column', overflow: 'hidden',
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
-          <span style={{ fontSize: 15, fontWeight: 600 }}>
-            {mode === 'input' ? (taskType === 'update_repo' ? '更新仓库代码' : '拉取仓库代码') : '仓库本地目录'}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 18px', borderBottom: '1px solid var(--tk-hairline)' }}>
+          <span className="tk-eyebrow" style={{ marginRight: 4 }}>
+            <span>{mode === 'input' ? '01 / Repo' : '01 / Browse'}</span>
           </span>
-          <span className="muted" style={{ fontSize: 12 }}>
+          <b style={{ fontSize: 14 }}>
+            {mode === 'input' ? (taskType === 'update_repo' ? '更新仓库代码' : '拉取仓库代码') : '仓库本地目录'}
+          </b>
+          <span className="muted" style={{ fontSize: 11.5 }}>
             {mode === 'input' ? '输入仓库地址，系统将 clone/pull 到服务器工作区' : tab === 'scripts' ? '用例转自动化脚本的落盘目录（workspace/scripts/）' : '服务器工作区 repos/ 下的三方库代码'}
           </span>
           {mode === 'browse' && (
-            <div style={{ display: 'flex', gap: 4, marginLeft: 10 }}>
-              <button className={`btn sm ${tab === 'repos' ? 'primary' : ''}`} onClick={() => switchTab('repos')}>仓库代码</button>
-              <button className={`btn sm ${tab === 'scripts' ? 'primary' : ''}`} onClick={() => switchTab('scripts')}>自动化脚本</button>
+            <div className="tk-seg" style={{ marginLeft: 10 }}>
+              <button type="button" className={tab === 'repos' ? 'on' : ''} onClick={() => switchTab('repos')}>仓库代码</button>
+              <button type="button" className={tab === 'scripts' ? 'on' : ''} onClick={() => switchTab('scripts')}>自动化脚本</button>
             </div>
           )}
           <div style={{ flex: 1 }} />

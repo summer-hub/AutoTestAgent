@@ -87,11 +87,13 @@ export default function ApiKeyManager() {
   };
 
   return (
-    <div className="card" style={{ marginBottom: 14 }}>
-      <div className="card-h">
+    <section className="tk-panel">
+      <div className="tk-panel-head">
+        <span className="label">01 / Access</span>
         <span className="t">API Key 与访问控制</span>
-        <span className="sub">认证 + RBAC（admin/operator/viewer）· 仅管理员可管理 · Key 只存哈希，明文仅创建时展示一次</span>
+        <span className="aside">认证 + RBAC（admin/operator/viewer）· 仅管理员可管理 · Key 只存哈希，明文仅创建时展示一次</span>
       </div>
+      <div className="tk-panel-body">
 
       {error && <div className="error" style={{ marginBottom: 8 }}>{error}</div>}
       {msg && <div className="ok" style={{ marginBottom: 8 }}>✓ {msg}</div>}
@@ -178,6 +180,7 @@ export default function ApiKeyManager() {
           ))}
         </tbody>
       </table>
-    </div>
+      </div>
+    </section>
   );
 }
