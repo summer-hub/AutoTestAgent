@@ -15,6 +15,7 @@ import { getSetting } from './settings.js';
 import { ensureHypiumProject, hypiumProjectDir, hypiumCaseScriptPath, caseClassName, countScriptAssertions } from './hypiumGen.js';
 import { detectPython, runHypiumModule, probePythons, describePythonProbe } from './hypiumRunner.js';
 import { recordScriptRun } from './scriptBinding.js';
+import { acquireDeviceLease, releaseDeviceLeaseByOwner } from './deviceLease.js';
 import { detectFalsePass } from './oracle.js';
 import { nextRunNo, resolveBaselineForRun, getBaselineDetail } from './baseline.js';
 import { recordRunItemAssets } from './scenarioAssets.js';
@@ -38,7 +39,7 @@ export async function executePlan(planId) {
     // 原子占位：只有「把 status 从非 running 改成 running」的那一次调用才真正执行。
     // 否则连点两次「立即执行」、或 cron 触发与手动触发重叠时，同一计划会在真机上跑两份
     // （设备争抢 + 执行记录翻倍）。
-    const claim = await db.prepare(`UPDATE plans SET status='running', error='', progress=2, progress_note='准备中…', updated_at=? WHERE id=? AND status <> 'running'`).run(t, planId);
+    const claim = await db.prepare(`UPDATE plans SET status='running', error='', progress=2, progress_note='准备中…', cancel_requested=0, updated_at=? WHERE id=? AND status <> 'running'`).run(t, planId);
     if (!Number(claim.changes)) {
         console.warn(`[plan #${planId}] 已有实例在执行中，本次触发跳过`);
         return;
@@ -63,6 +64,13 @@ export async function executePlan(planId) {
             .run(reason.slice(0, 480), `失败：${reason.slice(0, 120)}`, t, now(), planId);
         throw e;
     }
+    finally {
+        // 设备租约兜底释放：正常路径在 runPlanOnce 末尾也会释放，这里覆盖异常/提前 return
+        try {
+            await releaseDeviceLeaseByOwner(`plan:${planId}`);
+        }
+        catch { /* 释放失败不影响结果 */ }
+    }
 }
 /** 计划主体（已被 executePlan 原子占位，保证同一计划同时只有一个实例在执行）。 */
 async function runPlanOnce(planId, plan, t) {
@@ -71,6 +79,11 @@ async function runPlanOnce(planId, plan, t) {
     const setProgress = async (pct, note) => {
         await db.prepare(`UPDATE plans SET progress = ?, progress_note = ?, updated_at = ? WHERE id = ?`)
             .run(Math.max(0, Math.min(100, Math.round(pct))), note.slice(0, 280), now(), planId);
+    };
+    /** 取消请求落库（批次 4）：多 worker / 进程重启后仍然生效；每条用例前读一次。 */
+    const isCancelRequested = async () => {
+        const row = await db.prepare('SELECT cancel_requested FROM plans WHERE id = ?').get(planId);
+        return Number(row?.cancel_requested ?? 0) === 1;
     };
     const failPlan = async (reason) => {
         await db.prepare(`UPDATE plans SET status='failed', error=?, progress=100, progress_note=?, last_run_at=?, updated_at=? WHERE id=?`)
@@ -145,6 +158,15 @@ async function runPlanOnce(planId, plan, t) {
     const total = [...groups.values()].flat().length;
     const deviceIdRow = await db.prepare('SELECT id FROM devices WHERE serial = ?').get(deviceSerial);
     const deviceId = deviceIdRow?.id ?? null;
+    // ---- 设备租约（批次 4）----
+    // 同一台真机同一时刻只允许一个执行：执行前会写 user_config.xml 的 <sn>，
+    // 两个执行同时跑会互相覆盖配置，前一个的用例实际跑到了别的设备上。
+    const leaseOwner = `plan:${planId}`;
+    const lease = await acquireDeviceLease(deviceId, leaseOwner);
+    if (!lease.ok) {
+        await failPlan(`设备 ${deviceSerial} 正被其他执行占用（${lease.owner || '未知执行'}，租约到 ${lease.until || '未知'}）。请等待其结束后重试，或在计划里选择其它设备。`);
+        return;
+    }
     let done = 0;
     let passed = 0;
     let failed = 0;
@@ -275,7 +297,12 @@ async function runPlanOnce(planId, plan, t) {
     test_run_id, run_item_id, baseline_id, case_version, case_snapshot_json, library_version, commit_sha, actual_json,
     thinking, logs, started_at, finished_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    let cancelledByUser = false;
     for (const [libName, items] of groups) {
+        if (await isCancelRequested()) {
+            cancelledByUser = true;
+            break;
+        }
         const libId = items[0].row.library_id;
         const ctx = runItems.get(libId);
         const boundItems = items.filter((i) => i.scriptPath !== null);
@@ -299,6 +326,10 @@ async function runPlanOnce(planId, plan, t) {
         const pkgRow = await db.prepare('SELECT package_name FROM libraries WHERE name = ?').get(libName);
         ensureHypiumProject({ name: libName, packageName: pkgRow?.package_name || libName }, deviceSerial);
         for (let idx = 0; idx < boundItems.length; idx++) {
+            if (await isCancelRequested()) {
+                cancelledByUser = true;
+                break;
+            }
             const item = boundItems[idx];
             const cls = caseClassName(libName, item.row.case_no);
             await setProgress(2 + (done / total) * 95, `${done}/${total} · 正在执行 ${item.row.case_no}（${cls}）…`);
@@ -365,6 +396,28 @@ async function runPlanOnce(planId, plan, t) {
             catch { /* 不影响执行结果 */ }
         }
     }
+    // ---- 用户取消：落终态并停在这里（不伪装成"完成"）----
+    if (cancelledByUser) {
+        if (testRunId) {
+            try {
+                await db.prepare("UPDATE test_runs SET status='failed', error=?, finished_at=?, updated_at=? WHERE id=?")
+                    .run('计划被用户取消', now(), now(), testRunId);
+            }
+            catch { /* 收口失败不掩盖取消本身 */ }
+        }
+        try {
+            await releaseDeviceLeaseByOwner(leaseOwner);
+        }
+        catch { /* ignore */ }
+        await db.prepare(`UPDATE plans SET status='cancelled', progress=100, progress_note=?, last_run_at=?, updated_at=? WHERE id=?`)
+            .run(`已取消：完成 ${done}/${total}（通过 ${passed} / 失败 ${failed} / 跳过 ${skipped}）`.slice(0, 280), now(), planId);
+        console.log(`[plan #${planId}] ${plan.name} 已被用户取消：完成 ${done}/${total}`);
+        return;
+    }
+    try {
+        await releaseDeviceLeaseByOwner(leaseOwner);
+    }
+    catch { /* ignore */ }
     // ---- B1：test_runs 收口 ----
     if (testRunId) {
         const manifest = {

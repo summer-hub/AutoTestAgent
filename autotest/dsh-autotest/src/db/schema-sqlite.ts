@@ -304,6 +304,8 @@ CREATE TABLE IF NOT EXISTS plans (
   progress INTEGER NOT NULL DEFAULT 0,
   progress_note TEXT NOT NULL DEFAULT '',
   error TEXT NOT NULL DEFAULT '',
+  -- 批次 4：取消请求落库（多 worker / 重启后仍可取消）
+  cancel_requested INTEGER NOT NULL DEFAULT 0,
   baseline_id INTEGER NULL,
   baseline_mode TEXT NOT NULL DEFAULT 'latest',
   last_run_at TEXT NULL,
@@ -376,6 +378,9 @@ CREATE TABLE IF NOT EXISTS devices (
   battery INTEGER NULL,
   memory_usage INTEGER NULL,
   last_seen_at TEXT NULL,
+  -- 批次 4：设备执行租约（同一台真机同一时刻只允许一个执行）
+  exec_lease_owner TEXT NOT NULL DEFAULT '',
+  exec_lease_until TEXT NULL,
   created_at TEXT NOT NULL,
   UNIQUE (serial)
 );

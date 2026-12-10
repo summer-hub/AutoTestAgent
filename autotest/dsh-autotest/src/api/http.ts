@@ -89,6 +89,7 @@ import {
 import { bindCaseScript, confirmBinding, listBindings, refreshBindingStatuses, unbindCaseScript } from '../services/scriptBinding.js';
 import { formatCaseNo, nextCaseSeq } from '../services/caseNumbering.js';
 import { isPrimaryWorker } from '../services/roles.js';
+import { acquireDeviceLease, releaseDeviceLease } from '../services/deviceLease.js';
 import {
   canConfirm, loadEntriesFromDisk, rebuildIndex, renderInjection, retrieve, saveEntry, wikiRoot, sediteFromQueue, type KnowledgeEntry, type KnowledgeStatus,
 } from '../services/knowledge.js';
@@ -2191,18 +2192,33 @@ function defineRoutes(llm: LlmCall): void {
     const pythonCmd = await detectPython();
     if (!pythonCmd) throw Object.assign(new Error(describePythonProbe(await probePythons())), { statusCode: 400 });
 
-    ensureHypiumProject({ name: lib.name, packageName: lib.package_name || lib.name }, targets[0]);
-    const projDir = hypiumProjectDir(lib.name);
-    const moduleStem = name.replace(/\.py$/i, '');
-    const t0 = Date.now();
-    const result = await runHypiumModule(pythonCmd, projDir, moduleStem, 10 * 60_000);
-    return {
-      ok: true,
-      status: result.status,
-      durationMs: Date.now() - t0,
-      log: `设备 ${targets[0]} · ${pythonCmd} main.py ${moduleStem}\n${result.log}`,
-      reportDir: result.reportDir,
-    };
+    // 设备租约（批次 4）：手动跑单脚本同样会写 user_config.xml，必须和计划执行互斥
+    const devRow = await db.prepare('SELECT id FROM devices WHERE serial = ?').get<{ id: number }>(targets[0]);
+    const deviceId = devRow?.id ?? null;
+    const leaseOwner = `script:run:${process.pid}:${Date.now()}`;
+    const lease = await acquireDeviceLease(deviceId, leaseOwner);
+    if (!lease.ok) {
+      throw Object.assign(
+        new Error(`设备 ${targets[0]} 正被其他执行占用（${lease.owner || '未知执行'}，租约到 ${lease.until || '未知'}）。请稍后重试。`),
+        { statusCode: 409 },
+      );
+    }
+    try {
+      ensureHypiumProject({ name: lib.name, packageName: lib.package_name || lib.name }, targets[0]);
+      const projDir = hypiumProjectDir(lib.name);
+      const moduleStem = name.replace(/\.py$/i, '');
+      const t0 = Date.now();
+      const result = await runHypiumModule(pythonCmd, projDir, moduleStem, 10 * 60_000);
+      return {
+        ok: true,
+        status: result.status,
+        durationMs: Date.now() - t0,
+        log: `设备 ${targets[0]} · ${pythonCmd} main.py ${moduleStem}\n${result.log}`,
+        reportDir: result.reportDir,
+      };
+    } finally {
+      await releaseDeviceLease(deviceId, leaseOwner).catch(() => { /* 释放失败不影响结果 */ });
+    }
   });
 
   // 单条用例生成并绑定 Python/Hypium 脚本（行内「转脚本」按钮）
@@ -2850,6 +2866,21 @@ function defineRoutes(llm: LlmCall): void {
     // 占位与终态由 executePlan 负责；这里不再"先置 running"，否则执行体覆盖异常会让状态永久卡住
     setImmediate(() => { executePlan(id).catch((e) => console.error(`[plan #${id}] 执行失败：`, (e as Error).message)); });
     return { ok: true, accepted: true };
+  });
+
+  // 取消执行中的计划（批次 4）：取消请求**落库**（plans.cancel_requested），
+  // 执行器每条用例前读一次 → 多 worker / 进程重启后都能生效；旧实现只有进程内 map，跨进程取消常常无效。
+  route('POST', '/plans/:id/cancel', async ({ params }) => {
+    const id = Number(params.id);
+    const db = getDb();
+    const row = await db.prepare('SELECT status FROM plans WHERE id = ?').get<{ status: string }>(id);
+    if (!row) throw Object.assign(new Error('计划不存在'), { statusCode: 404 });
+    if (row.status !== 'running') {
+      throw Object.assign(new Error('该计划当前没有在执行（只有 running 状态才能取消）'), { statusCode: 409 });
+    }
+    await db.prepare(`UPDATE plans SET cancel_requested = 1, progress_note = '收到取消请求，正在当前用例结束后停止…', updated_at = ? WHERE id = ?`)
+      .run(now(), id);
+    return { ok: true, requested: true };
   });
 
   route('DELETE', '/plans/:id', async ({ params }) => {

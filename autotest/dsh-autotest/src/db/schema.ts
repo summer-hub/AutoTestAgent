@@ -302,6 +302,8 @@ CREATE TABLE IF NOT EXISTS plans (
   progress INT NOT NULL DEFAULT 0,
   progress_note VARCHAR(300) NOT NULL DEFAULT '',
   error VARCHAR(500) NOT NULL DEFAULT '',
+  -- 批次 4：取消请求落库（多 worker / 重启后仍可取消）
+  cancel_requested INT NOT NULL DEFAULT 0,
   baseline_id BIGINT UNSIGNED NULL,
   baseline_mode VARCHAR(16) NOT NULL DEFAULT 'latest',
   last_run_at VARCHAR(32) NULL,
@@ -381,6 +383,9 @@ CREATE TABLE IF NOT EXISTS devices (
   battery INT NULL,
   memory_usage INT NULL,
   last_seen_at VARCHAR(32) NULL,
+  -- 批次 4：设备执行租约（同一台真机同一时刻只允许一个执行）
+  exec_lease_owner VARCHAR(64) NOT NULL DEFAULT '',
+  exec_lease_until VARCHAR(32) NULL,
   created_at VARCHAR(32) NOT NULL,
   UNIQUE KEY uk_devices_serial (serial)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

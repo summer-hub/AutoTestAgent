@@ -187,7 +187,7 @@ export interface Task {
 
 /** 执行计划类型 */
 export type PlanType = 'immediate' | 'scheduled' | 'single' | 'batch' | 'full';
-export type PlanStatus = 'draft' | 'running' | 'done' | 'failed' | 'stopped';
+export type PlanStatus = 'draft' | 'running' | 'done' | 'failed' | 'stopped' | 'cancelled';
 
 /** 执行计划 */
 export interface Plan {

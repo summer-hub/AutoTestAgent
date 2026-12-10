@@ -713,6 +713,8 @@ export const api = {
   plans: () => req<Array<Plan & { typeLabel?: string; execStats?: { passed: number; failed: number; total: number } | null }>>(`${API_BASE}/plans`),
   createPlan: (b: Partial<Plan> & { name: string; type: string }) => req<Plan>(`${API_BASE}/plans`, { method: 'POST', body: JSON.stringify(b) }),
   runPlan: (id: number) => req<{ ok: boolean }>(`${API_BASE}/plans/${id}/run`, { method: 'POST' }),
+  // 批次 4：取消请求落库（多 worker / 进程重启后仍生效）
+  cancelPlan: (id: number) => req<{ ok: boolean; requested: boolean }>(`${API_BASE}/plans/${id}/cancel`, { method: 'POST' }),
   deletePlan: (id: number) => req<{ ok: boolean }>(`${API_BASE}/plans/${id}`, { method: 'DELETE' }),
 
   // B1：测试基线（库维度）

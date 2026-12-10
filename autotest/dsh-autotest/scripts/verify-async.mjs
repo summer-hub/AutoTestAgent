@@ -29,8 +29,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { makeApiHandler } = await import('../lib/api/http.js');
 const { markPrimary } = await import('../lib/services/roles.js');
 const { killProcessTree } = await import('../lib/services/hypiumRunner.js');
-const { ensureReady } = await import('../lib/db/connection.js');
+const { acquireDeviceLease, releaseDeviceLeaseByOwner } = await import('../lib/services/deviceLease.js');
+const { ensureReady, getDb, now } = await import('../lib/db/connection.js');
 await ensureReady();
+const db = getDb();
 
 const handler = makeApiHandler(async () => { throw new Error('自检桩：不应调用 LLM'); });
 const server = http.createServer((req, res) => { void handler(req, res); });
@@ -112,6 +114,46 @@ console.log('\n— 进程树终止 —');
     `grandchildAlive=${grandAlive}`);
   check(dead, '父子进程都在超时窗口内收敛');
   if (grandAlive) { try { process.kill(grandchildPid, 'SIGKILL'); } catch { /* 清理 */ } }
+}
+
+// ---------- 3. 设备租约：同一台真机同一时刻只允许一个执行 ----------
+console.log('\n— 设备租约 —');
+{
+  const t = now();
+  await db.prepare(`INSERT INTO devices (serial, model, os_version, status, created_at) VALUES ('VERIFY-DEV-1', 'M', '10', 'online', ?)`).run(t);
+  const dev = await db.prepare(`SELECT id FROM devices WHERE serial = 'VERIFY-DEV-1'`).get();
+  const a = await acquireDeviceLease(dev.id, 'plan:1');
+  check(a.ok, '第一个执行抢到设备租约');
+  const b = await acquireDeviceLease(dev.id, 'plan:2');
+  check(!b.ok && b.owner === 'plan:1', '★ 第二个执行被拒，并报出占用者', `ok=${b.ok} owner=${b.owner}`);
+  // 进程被强杀时租约到期后可被抢占（不会永久占机）
+  await db.prepare(`UPDATE devices SET exec_lease_until = '2000-01-01 00:00:00' WHERE id = ?`).run(dev.id);
+  const c = await acquireDeviceLease(dev.id, 'plan:3');
+  check(c.ok, '★ 租约过期后可被其他执行抢占');
+  await releaseDeviceLeaseByOwner('plan:3');
+  const after = await db.prepare('SELECT exec_lease_owner FROM devices WHERE id = ?').get(dev.id);
+  check(String(after?.exec_lease_owner ?? 'x') === '', '释放后租约清空', `owner=${after?.exec_lease_owner}`);
+}
+
+// ---------- 4. 取消请求落库（跨进程/重启可见） ----------
+console.log('\n— 取消落库 —');
+{
+  const t = now();
+  const ins = await db.prepare(
+    `INSERT INTO plans (plan_no, name, type, scope, device_ids, status, fail_policy, script_mode, progress, progress_note, error, cancel_requested, created_at, updated_at)
+     VALUES ('PLAN-VERIFY-CANCEL', '取消自检', 'immediate', '{}', '[]', 'running', 'continue', '', 3, '', '', 0, ?, ?)`,
+  ).run(t, t);
+  const planId = Number(ins.lastInsertRowid);
+  const c1 = await raw('POST', `/api/autotest/plans/${planId}/cancel`);
+  check(c1.status === 200 && c1.json?.requested === true, 'cancel 接口返回 accepted', `status=${c1.status}`);
+  const row = await db.prepare('SELECT cancel_requested, status FROM plans WHERE id = ?').get(planId);
+  check(Number(row?.cancel_requested) === 1, '★ plans.cancel_requested=1（跨 worker / 重启后仍可见）',
+    `flag=${row?.cancel_requested}`);
+  await db.prepare(`UPDATE plans SET status = 'done' WHERE id = ?`).run(planId);
+  const c2 = await raw('POST', `/api/autotest/plans/${planId}/cancel`);
+  check(c2.status === 409, '★ 非 running 状态取消 → 409（不产生无意义的取消请求）', `status=${c2.status}`);
+  const c3 = await raw('POST', `/api/autotest/plans/999999/cancel`);
+  check(c3.status === 404, '不存在的计划 → 404', `status=${c3.status}`);
 }
 
 server.close();

@@ -527,6 +527,10 @@ export async function ensureReady(): Promise<void> {
               'analyses:baseline_id': 'ALTER TABLE analyses ADD COLUMN baseline_id INTEGER NULL',
               'analyses:execution_ids_json': 'ALTER TABLE analyses ADD COLUMN execution_ids_json TEXT NULL',
               'analyses:report_id': 'ALTER TABLE analyses ADD COLUMN report_id INTEGER NULL',
+              // ---- 批次 4：取消请求落库 + 设备执行租约 ----
+              'plans:cancel_requested': 'ALTER TABLE plans ADD COLUMN cancel_requested INTEGER NOT NULL DEFAULT 0',
+              'devices:exec_lease_owner': "ALTER TABLE devices ADD COLUMN exec_lease_owner TEXT NOT NULL DEFAULT ''",
+              'devices:exec_lease_until': 'ALTER TABLE devices ADD COLUMN exec_lease_until TEXT NULL',
             };
             await query(ddl[`${table}:${col}`], []);
           }

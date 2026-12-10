@@ -19,7 +19,7 @@ const BASELINE_MODES: Array<{ v: 'latest' | 'fixed' | 'pr'; icon: IconName; labe
 ];
 
 const TYPE_TAG: Record<string, string> = { immediate: 'amber', scheduled: 'blue', single: 'green', batch: 'cyan', full: 'purple' };
-const STATUS_TAG: Record<string, string> = { draft: 'gray', running: 'blue', done: 'green', failed: 'red', stopped: 'gray' };
+const STATUS_TAG: Record<string, string> = { draft: 'gray', running: 'blue', done: 'green', failed: 'red', stopped: 'gray', cancelled: 'gray' };
 
 export default function PlansPage() {
   const [plans, setPlans] = useState<Array<Plan & { typeLabel?: string; execStats?: { passed: number; failed: number; total: number } | null }>>([]);
@@ -114,10 +114,20 @@ export default function PlansPage() {
   };
 
   const runNow = async (id: number) => {
+    setError('');
     try {
       await api.runPlan(id);
       load();
       void pollRunning(id);
+    } catch (e) { setError((e as Error).message); }
+  };
+
+  // 取消执行（批次 4）：请求落库，执行器处理完当前用例后停止并把计划置为「已取消」
+  const cancelRun = async (id: number) => {
+    setError('');
+    try {
+      await api.cancelPlan(id);
+      load();
     } catch (e) { setError((e as Error).message); }
   };
 
@@ -203,9 +213,13 @@ export default function PlansPage() {
                       <span className="tk-status is-mute">共 {p.execStats.total}</span>
                     </span>
                   )}
-                  <span className="tk-status is-mute">{p.status}</span>
+                  <span className="tk-status is-mute">{p.status === 'cancelled' ? '已取消' : p.status}</span>
                   <span style={{ display: 'inline-flex', gap: 6 }}>
-                    <button className="btn sm" disabled={p.status === 'running'} onClick={() => runNow(p.id)}>{p.status === 'running' ? '执行中…' : '▶ 立即执行'}</button>
+                    {p.status === 'running' ? (
+                      <button className="btn sm ghost" onClick={() => void cancelRun(p.id)}>■ 取消执行</button>
+                    ) : (
+                      <button className="btn sm" onClick={() => runNow(p.id)}>▶ 立即执行</button>
+                    )}
                     <button className="btn sm ghost" onClick={() => remove(p.id)}>删除</button>
                   </span>
                 </div>
