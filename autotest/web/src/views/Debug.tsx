@@ -102,19 +102,27 @@ export default function DebugPage() {
 
   return (
     <>
-      <div className="page-title">调试会话
-        <span className="tb-pill" style={{ marginLeft: 10, fontSize: 11, verticalAlign: 'middle' }} title={wsOpen ? 'WebSocket 已连接：任务推进实时推送' : 'WebSocket 未连接：轮询兜底中'}>
-          <span className="dot" style={{ background: wsOpen ? '#34d399' : '#f59e0b' }} /> {wsOpen ? '实时' : '轮询'}
-        </span>
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">调试会话</h1>
+          <div className="page-desc">执行轨迹可视化 · 左侧执行步骤 · 右侧 AI 思考过程 · 下方可追问判定依据</div>
+        </div>
+        <div className="page-head-actions">
+          <span
+            className={`tk-status ${wsOpen ? 'is-ok live' : 'is-warn live'}`}
+            title={wsOpen ? 'WebSocket 已连接：任务推进实时推送' : 'WebSocket 未连接：轮询兜底中'}
+          >
+            {wsOpen ? '实时' : '轮询'}
+          </span>
+        </div>
       </div>
-      <div className="page-desc">执行轨迹可视化 · 左侧执行步骤 · 右侧 AI 思考过程 · 下方可追问判定依据</div>
 
       {error && <div className="error">{error}</div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 14, marginBottom: 14 }}>
         {/* 执行记录列表 */}
-        <div className="card" style={{ padding: 12 }}>
-          <div className="card-h" style={{ marginBottom: 8 }}><span className="t">执行记录</span><span className="sub">4s 刷新</span></div>
+        <div className="tk-panel" style={{ padding: 12 }}>
+          <div className="tk-eyebrow" style={{ marginBottom: 8, justifyContent: "space-between" }}><span>01 / Executions</span><span className="sub">4s 刷新</span></div>
           <div style={{ maxHeight: 420, overflowY: 'auto' }}>
             {execs.map((e) => (
               <div

@@ -138,9 +138,9 @@ export default function SettingsPage() {
     <>
       <div className="page-head">
         <div className="page-head-main">
-          <div className="page-title">系统配置</div>
+          <h1 className="page-title">系统配置</h1>
           <div className="page-desc">
-            仿 DSH 风格的基本功能配置：AI 任务 / 执行计划 / 数据缓存与分表 / 设备执行（模型管理复用 DSH 设置 → 模型）
+            AI 任务 / 执行计划 / 数据缓存与分表 / 设备执行（模型在弹窗「设置 → 模型」里管理）
           </div>
         </div>
         <div className="page-head-actions">
@@ -153,15 +153,17 @@ export default function SettingsPage() {
 
       <ApiKeyManager />
 
-      {SECTIONS.map((sec) => (
-        <div key={sec.title} className="card" style={{ marginBottom: 14 }}>
-          <div className="card-h">
+      {SECTIONS.map((sec, i) => (
+        <section key={sec.title} className="tk-panel">
+          <div className="tk-panel-head">
+            <span className="label">{String(i + 2).padStart(2, '0')} / Settings</span>
             <span className="t">{sec.title}</span>
-            <span className="sub">{sec.desc}</span>
+            <span className="aside">{sec.desc}</span>
           </div>
+          <div className="tk-panel-body">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
             {sec.fields.map((f) => (
-              <label key={f.key} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <label className="tk-field" key={f.key}>
                 <span className="muted" style={{ fontSize: 12 }}>
                   {f.label}
                   <span style={{ color: 'var(--text3)' }}> · {f.key}</span>
@@ -206,13 +208,14 @@ export default function SettingsPage() {
                 )}
               </label>
             ))}
-          </div>
-          {sec.title === 'Agent 与任务' && dshDefault && (
-            <div className="muted" style={{ fontSize: 11.5, marginTop: 10 }}>
-              DSH 当前默认模型：{dshDefault.provider}/{dshDefault.model}（默认模型留空时自动跟随）
             </div>
-          )}
-        </div>
+            {sec.title === 'Agent 与任务' && dshDefault && (
+              <div className="muted" style={{ fontSize: 11.5, marginTop: 10 }}>
+                回退用的默认模型：{dshDefault.provider}/{dshDefault.model}（默认模型留空时自动用它）
+              </div>
+            )}
+          </div>
+        </section>
       ))}
 
       <div className="card">

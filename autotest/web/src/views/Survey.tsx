@@ -81,14 +81,14 @@ export default function SurveyPage() {
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div>
-          <div className="page-title" style={{ marginBottom: 0 }}>全量分析</div>
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">全量分析</h1>
           <div className="page-desc">
             全量库 L0 画像采集 · 预设匹配 · 测试资源 —— 分层处理，AI 只做增量
           </div>
         </div>
-        <div style={{ flex: 1 }} />
+        <div className="page-head-actions">
         <button className="btn sm" onClick={load} disabled={busy}>刷新</button>
         <button className="btn" onClick={() => void runL2(10)} disabled={busy || (l2Pending?.items.length ?? 0) === 0}
           title={l2Pending && l2Pending.items.length > 0
@@ -99,6 +99,7 @@ export default function SurveyPage() {
         <button className="btn primary" onClick={() => void runBatch('all')} disabled={busy}>
           {busy ? '采集中…' : '跑全量采集'}
         </button>
+        </div>
       </div>
 
       {error && <div className="error">{error}</div>}

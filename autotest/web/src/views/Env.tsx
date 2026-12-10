@@ -57,23 +57,24 @@ export default function EnvPage({ fixedLibraryId }: { fixedLibraryId?: number } 
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div>
-          <div className="page-title" style={{ marginBottom: 0 }}>环境准备</div>
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">环境准备</h1>
           <div className="page-desc">
             从克隆代码到装上包的链头：脚本资产 · 环境画像 · 环境准备运行
           </div>
         </div>
-        <div style={{ flex: 1 }} />
-        <button className="btn sm" onClick={load} disabled={busy}>刷新</button>
+        <div className="page-head-actions">
+          <button className="btn sm" onClick={load} disabled={busy}>刷新</button>
+        </div>
       </div>
 
       {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
 
-      <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+      <div className="tk-seg" style={{ marginTop: 10 }}>
         {([['scripts', '脚本资产'], ['profiles', '环境画像'], ['runs', '运行记录']] as const).map(([k, label]) => (
-          <button key={k} className={`btn sm ${tab === k ? 'primary' : ''}`} onClick={() => setTab(k)}>{label}</button>
+          <button key={k} type="button" className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
 
@@ -90,7 +91,7 @@ export default function EnvPage({ fixedLibraryId }: { fixedLibraryId?: number } 
             脚本实现可按需替换，平台不认实现细节。
           </div>
           {scripts.items.map((s) => (
-            <div key={s.id} className="card" style={{ marginBottom: 8 }}>
+            <div key={s.id} className="tk-tile" style={{ marginBottom: 8, padding: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <b className="mono">{s.id}</b>
                 <span className="tag gray">v{s.version}</span>
@@ -133,7 +134,7 @@ export default function EnvPage({ fixedLibraryId }: { fixedLibraryId?: number } 
             <div className="card muted">还没有环境画像。R2 的全量分析流水线会按库类别自动生成；也可在此手动创建。</div>
           )}
           {profiles.items.map((p) => (
-            <div key={p.id} className="card" style={{ marginBottom: 8 }}>
+            <div key={p.id} className="tk-tile" style={{ marginBottom: 8, padding: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <b>{p.libraryName}</b>
                 <span className="muted">{p.name}</span>
@@ -164,7 +165,7 @@ export default function EnvPage({ fixedLibraryId }: { fixedLibraryId?: number } 
           </div>
           {runs.items.length === 0 && <div className="card muted">还没有运行记录。</div>}
           {runs.items.map((r) => (
-            <div key={r.id} className="card" style={{ marginBottom: 8 }}>
+            <div key={r.id} className="tk-tile" style={{ marginBottom: 8, padding: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <b className="mono">{r.runNo}</b>
                 <span className="muted">{r.libraryName}</span>

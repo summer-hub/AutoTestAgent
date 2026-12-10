@@ -92,43 +92,47 @@ export default function ApiPage({ fixedLibraryId }: { fixedLibraryId?: number } 
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <div>
-          <div className="page-title" style={{ marginBottom: 0 }}>接口清单</div>
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">接口清单</h1>
           <div className="page-desc">
             库对外暴露的符号 + demo 里的真实调用点 · 覆盖矩阵的分母
             {data?.version && <span className="muted"> · 采集版本 {data.version}</span>}
           </div>
         </div>
-        <div style={{ flex: 1 }} />
-        <select className="input" style={{ width: 260 }} value={libId} onChange={(e) => setLibId(Number(e.target.value))}>
-          {libs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
-        <button className="btn primary" disabled={busy || !libId} onClick={() => void extract()}>
-          {busy ? '采集中…' : '采集接口清单'}
-        </button>
+        <div className="page-head-actions">
+          <select className="input" style={{ width: 220 }} value={libId} onChange={(e) => setLibId(Number(e.target.value))}>
+            {libs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+          <button className="btn primary" disabled={busy || !libId} onClick={() => void extract()}>
+            {busy ? '采集中…' : '采集接口清单'}
+          </button>
+        </div>
       </div>
 
       {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
 
       {c && (
-        <div className="grid-3" style={{ marginTop: 12 }}>
-          <div className="card">
-            <div className="muted" style={{ fontSize: 12 }}>导出符号</div>
-            <div style={{ fontSize: 22, fontWeight: 600 }}>{c.total}</div>
+        <div className="tk-metrics" style={{ marginTop: 12 }}>
+          <div className="tk-metric">
+            <span className="k">Exported Symbols</span>
+            <span className="v">{c.total}</span>
+            <span className="d">库对外暴露的符号</span>
           </div>
-          <div className="card" style={{ borderColor: 'var(--green-dim)' }}>
-            <div className="muted" style={{ fontSize: 12 }}>demo 真机调用了</div>
-            <div style={{ fontSize: 22, fontWeight: 600, color: 'var(--green)' }}>{c.demoUsed}</div>
+          <div className="tk-metric">
+            <span className="k">Demo Used</span>
+            <span className="v">{c.demoUsed}</span>
+            <span className="d">demo 里真实调用到</span>
           </div>
-          <div className="card" style={{ borderColor: 'var(--amber-dim)' }}>
-            <div className="muted" style={{ fontSize: 12 }}>仅单元测试 / 完全没用到</div>
-            <div style={{ fontSize: 22, fontWeight: 600 }}>
+          <div className="tk-metric">
+            <span className="k">Test Only / Unused</span>
+            <span className="v">
               <span style={{ color: 'var(--amber)' }}>{c.testOnly}</span>
-              <span className="muted" style={{ fontSize: 14 }}> / </span>
+              <span style={{ color: 'var(--tk-ink-3)', fontSize: 20 }}> / </span>
               <span style={{ color: 'var(--red)' }}>{c.unused}</span>
-            </div>
+            </span>
+            <span className="d">仅单元测试 / 完全没用到</span>
           </div>
         </div>
       )}
