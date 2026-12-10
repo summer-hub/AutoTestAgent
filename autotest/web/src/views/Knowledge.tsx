@@ -120,30 +120,25 @@ export default function KnowledgePage() {
 
   return (
     <>
-      {' '}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        {' '}
-        <div>
-          {' '}
-          <div className="page-title" style={{ marginBottom: 0 }}>
-            知识库
-          </div>{' '}
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">知识库</h1>
           <div className="page-desc">
-            {' '}
             LLM wiki（无向量）：作用域键 + 关键词检索，命中有理由 · 共 {data?.total ?? 0} 条
             {data &&
               `${data.byStatus.human_confirmed ? ` · 已确认 ${data.byStatus.human_confirmed}` : ''}${data.byStatus.ai_draft ? ` · 待确认 ${data.byStatus.ai_draft}` : ''}`}
-          </div>{' '}
-        </div>{' '}
-        <div style={{ flex: 1 }} />{' '}
-        <button
-          className="btn"
-          disabled={busy}
-          onClick={() => void act(() => api.knowledgeRebuild(), '索引已由 md 重建（md 是唯一事实来源）')}
-        >
-          重建索引
-        </button>{' '}
-      </div>{' '}
+          </div>
+        </div>
+        <div className="page-head-actions">
+          <button
+            className="btn"
+            disabled={busy}
+            onClick={() => void act(() => api.knowledgeRebuild(), '索引已由 md 重建（md 是唯一事实来源）')}
+          >
+            重建索引
+          </button>
+        </div>
+      </div>
       {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
       {data && data.broken.length > 0 && (
@@ -151,15 +146,18 @@ export default function KnowledgePage() {
           有 {data.broken.length} 个 md 文件解析失败（已跳过，不影响其余）：{data.broken.slice(0, 3).join('、')}
         </div>
       )}
-      <div className="card" style={{ marginTop: 12 }}>
-        {' '}
-        <b style={{ fontSize: 13 }}>检索预览（注入不是黑盒）</b>{' '}
-        <div className="muted" style={{ fontSize: 11.8, margin: '4px 0 8px' }}>
-          {' '}
-          填一个查询，看会注入哪些条目、为什么命中、置信度多少。数据来源：
-          <span className="mono">{data?.wikiRoot ?? ''}</span>{' '}
-        </div>{' '}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">01 / Probe</span>
+          <span className="t">检索预览</span>
+          <span className="aside">注入不是黑盒 · 看命中理由与置信度</span>
+        </div>
+        <div className="tk-panel-body">
+          <div className="tk-note" style={{ marginTop: 0 }}>
+            填一个查询，看会注入哪些条目、为什么命中、置信度多少。数据来源：
+            <span className="mono">{data?.wikiRoot ?? ''}</span>
+          </div>
+          <div className="tk-toolbar" style={{ marginTop: 12 }}>
           {' '}
           <input
             className="input"
@@ -208,10 +206,16 @@ export default function KnowledgePage() {
             )}
           </div>
         )}
-      </div>{' '}
-      <div className="card">
-        {' '}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+        </div>
+      </section>
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">02 / Entries</span>
+          <span className="t">知识条目</span>
+          <span className="aside">{rows.length} 条 · 每条都要有证据才可确认</span>
+        </div>
+        <div className="tk-panel-body" style={{ padding: '0 14px 6px' }}>
+          <div className="tk-toolbar" style={{ padding: '12px 0', borderBottom: '1px solid var(--tk-hairline)' }}>
           {' '}
           <div className="search-wrap">
             {' '}
@@ -342,7 +346,8 @@ export default function KnowledgePage() {
             </tbody>{' '}
           </table>
         )}
-      </div>{' '}
+        </div>
+      </section>
       {detail && (
         <div
           className="drawer-mask show"

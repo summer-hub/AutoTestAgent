@@ -99,104 +99,121 @@ export default function BaselinesPage() {
       {error && <div className="error" style={{ whiteSpace: 'pre-wrap' }}>{error}</div>}
       {msg && <div className="ok" style={{ marginBottom: 10 }}>{msg}</div>}
 
-      {/* 库选择 + 磁盘占用 */}
-      <div className="card" style={{ padding: '12px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <select className="select" style={{ width: 280 }} value={libId} onChange={(e) => setLibId(Number(e.target.value))}>
-          {libs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
-        {lib && (
-          <span className="muted" style={{ fontSize: 11.8 }}>
-            {lib.repoUrl || '未配置仓库'}
-            {lib.repoSubpath ? ` / ${lib.repoSubpath}` : ''}
-            {lib.currentVersion ? ` · ${lib.currentVersion}` : ''}
-          </span>
-        )}
-        <div style={{ flex: 1 }} />
-        <span className="muted" style={{ fontSize: 11.8 }}>
-          该库基线 {baselines.length} 个 · 占用 {fmtSize(totalSize)}
-        </span>
-        <button className="btn primary sm" disabled={!libId} onClick={() => setCreateOpen(true)}>＋ 创建基线</button>
-      </div>
-
-      {/* 基线列表 */}
-      {baselines.length === 0 ? (
-        <div className="card"><div className="loading">
-          {libId ? '该库暂无基线 —— 计划执行（latest 模式）时会按当前 HEAD 自动创建，也可手动创建。' : '请先选择库'}
-        </div></div>
-      ) : (
-        baselines.map((b) => (
-          <div key={b.id} className="card" style={{ marginBottom: 10, padding: '13px 16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span className="mono" style={{ color: 'var(--accent2)', fontWeight: 600 }}>{b.baselineNo}</span>
-              <span className={`tag ${STATUS_TAG[b.status] ?? 'gray'}`}>{b.status === 'ready' ? '可用' : b.status === 'archived' ? '已归档' : b.status}</span>
-              <span className={`tag ${SOURCE_TAG[b.source] ?? 'gray'}`}>{SOURCE_LABEL[b.source] ?? b.source}</span>
-              {b.versionLabel && <span className="tag plain">{b.versionLabel}</span>}
-              {b.referencedByPlan && <span className="tag amber" title="被固定基线计划引用：不可归档/删除">被计划引用</span>}
-              <div style={{ flex: 1 }} />
-              <span className="muted" style={{ fontSize: 11.5 }}>执行 {b.execCount} 次</span>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button className="btn sm" onClick={() => verify(b)}>校验</button>
-                <button className="btn sm ghost" disabled={b.status === 'archived'} onClick={() => archive(b)}>归档</button>
-                <button className="btn sm ghost" style={{ color: 'var(--red)' }} onClick={() => remove(b)}>删除</button>
-              </div>
-            </div>
-            <div className="muted" style={{ fontSize: 11.8, marginTop: 6, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-              <span className="mono" title={b.commitSha}>commit {b.commitSha.slice(0, 10)}</span>
-              <span>{fmtSize(b.sizeBytes)}</span>
-              <span>创建于 {b.createdAt}</span>
-              {b.repoSubpath && <span>子目录 {b.repoSubpath}</span>}
-              <span className="mono" title={b.relDir}>{b.relDir}</span>
-            </div>
-            {b.note && <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>{b.note}</div>}
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">01 / Baselines</span>
+          <span className="t">基线快照</span>
+          <span className="aside">{baselines.length} 个 · 占用 {fmtSize(totalSize)}</span>
+        </div>
+        <div className="tk-panel-body" style={{ padding: '0 14px 6px' }}>
+          <div className="tk-toolbar" style={{ padding: '12px 0', borderBottom: '1px solid var(--tk-hairline)' }}>
+            <select className="select" style={{ width: 280 }} value={libId} onChange={(e) => setLibId(Number(e.target.value))}>
+              {libs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+            {lib && (
+              <span className="mono muted" style={{ fontSize: 10.5 }}>
+                {lib.repoUrl || '未配置仓库'}
+                {lib.repoSubpath ? ` / ${lib.repoSubpath}` : ''}
+                {lib.currentVersion ? ` · ${lib.currentVersion}` : ''}
+              </span>
+            )}
+            <div className="spacer" />
+            <button className="btn primary sm" disabled={!libId} onClick={() => setCreateOpen(true)}>＋ 创建基线</button>
           </div>
-        ))
-      )}
+
+          {baselines.length === 0 ? (
+            <div className="loading">
+              {libId ? '该库暂无基线 —— 计划执行（latest 模式）时会按当前 HEAD 自动创建，也可手动创建。' : '请先选择库'}
+            </div>
+          ) : (
+            <div className="tk-list">
+              {baselines.map((b, i) => (
+                <div key={b.id} className="tk-row">
+                  <span className="no">{String(i + 1).padStart(2, '0')}</span>
+                  <div className="body">
+                    <b>
+                      {b.baselineNo}
+                      <span className={`tag ${STATUS_TAG[b.status] ?? 'gray'}`} style={{ marginLeft: 8 }}>{b.status === 'ready' ? '可用' : b.status === 'archived' ? '已归档' : b.status}</span>
+                      <span className={`tag ${SOURCE_TAG[b.source] ?? 'gray'}`} style={{ marginLeft: 6 }}>{SOURCE_LABEL[b.source] ?? b.source}</span>
+                      {b.versionLabel && <span className="tag plain" style={{ marginLeft: 6 }}>{b.versionLabel}</span>}
+                      {b.referencedByPlan && <span className="tag amber" style={{ marginLeft: 6 }} title="被固定基线计划引用：不可归档/删除">被计划引用</span>}
+                    </b>
+                    <div className="meta">
+                      commit {b.commitSha.slice(0, 10)} · {fmtSize(b.sizeBytes)} · 创建于 {b.createdAt}
+                      {b.repoSubpath ? ` · 子目录 ${b.repoSubpath}` : ''}
+                    </div>
+                    <div className="meta" style={{ opacity: .75 }}>{b.relDir}</div>
+                    {b.note && <div className="note">{b.note}</div>}
+                  </div>
+                  <div className="side">
+                    <span className="tk-status is-mute">执行 {b.execCount} 次</span>
+                    <span style={{ display: 'inline-flex', gap: 6 }}>
+                      <button className="btn sm" onClick={() => verify(b)}>校验</button>
+                      <button className="btn sm ghost" disabled={b.status === 'archived'} onClick={() => archive(b)}>归档</button>
+                      <button className="btn sm ghost" style={{ color: 'var(--red)' }} onClick={() => remove(b)}>删除</button>
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* 最近运行（test_runs） */}
-      <div className="card" style={{ padding: '12px 16px', marginTop: 16 }}>
-        <div className="card-h"><span className="t">最近运行快照</span><span className="sub">每次计划执行生成一条 TR- 记录（含每库基线与用例版本快照）</span></div>
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">02 / Runs</span>
+          <span className="t">最近运行快照</span>
+          <span className="aside">每次计划执行生成一条 TR- 记录（含每库基线与用例版本快照）</span>
+        </div>
         {runs.length === 0 ? (
           <div className="loading">暂无运行记录（先在「执行计划」发起执行）</div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
+          <div className="tk-list">
             {runs.map((r) => (
               <div
                 key={r.id}
+                className="tk-row dense"
                 onClick={() => openRun(r)}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 2, cursor: 'pointer', border: '1px solid var(--border)', fontSize: 12.3 }}
+                style={{ cursor: 'pointer', gridTemplateColumns: 'minmax(0, 1fr) auto' }}
               >
-                <span className={`tag ${r.status === 'failed' ? 'red' : r.status === 'running' ? 'blue' : 'green'}`}>{r.status}</span>
-                <span className="mono" style={{ color: 'var(--accent2)' }}>{r.runNo}</span>
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {r.planName || r.planNo || '—'}
-                </span>
-                <span className="muted" style={{ fontSize: 11.3 }}>{r.startedAt ?? r.createdAt}</span>
+                <div className="body">
+                  <b>
+                    {r.runNo}
+                    <span className="muted" style={{ marginLeft: 8, fontSize: 12, fontWeight: 400 }}>{r.planName || r.planNo || '—'}</span>
+                  </b>
+                </div>
+                <div className="side" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <span className={`tk-status ${r.status === 'failed' ? 'is-bad' : r.status === 'running' ? 'is-warn live' : 'is-ok'}`}>{r.status}</span>
+                  <span className="meta">{r.startedAt ?? r.createdAt}</span>
+                </div>
               </div>
             ))}
           </div>
         )}
         {runDetail && (
-          <div style={{ marginTop: 10, padding: '10px 12px', background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 2, fontSize: 12 }}>
+          <div style={{ margin: '10px 14px 14px', padding: '10px 12px', background: 'var(--tk-hover)', border: '1px solid var(--tk-hairline)', fontSize: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <b className="mono" style={{ color: 'var(--accent2)' }}>{runDetail.runNo}</b>
-              <span className={`tag ${runDetail.status === 'failed' ? 'red' : 'green'}`}>{runDetail.status}</span>
+              <b className="mono">{runDetail.runNo}</b>
+              <span className={`tk-status ${runDetail.status === 'failed' ? 'is-bad' : 'is-ok'}`}>{runDetail.status}</span>
               {runDetail.error && <span style={{ color: 'var(--red)', fontSize: 11.5 }}>{runDetail.error}</span>}
             </div>
             {runDetail.items.length === 0 ? (
               <div className="muted">该运行无库级快照（历史运行或库未纳入基线追溯）</div>
             ) : runDetail.items.map((i) => (
-              <div key={i.id} style={{ display: 'flex', gap: 12, flexWrap: 'wrap', padding: '5px 0', borderBottom: '1px dashed var(--border)' }}>
+              <div key={i.id} style={{ display: 'flex', gap: 12, flexWrap: 'wrap', padding: '5px 0', borderBottom: '1px solid var(--tk-hairline)' }}>
                 <b style={{ minWidth: 120 }}>{i.libraryName}</b>
-                <span className="mono" style={{ color: 'var(--accent2)' }}>{i.baselineNo || '—'}</span>
+                <span className="mono">{i.baselineNo || '—'}</span>
                 <span className="mono muted">{i.baselineLabel}</span>
                 <span className="mono muted">commit {i.commitSha.slice(0, 10)}</span>
                 <span className="muted">用例版本 {i.caseVersions ? Object.keys(i.caseVersions).length : 0} 份快照</span>
-                <span className={`tag ${i.status === 'failed' ? 'red' : 'green'}`}>{i.status}</span>
+                <span className={`tk-status ${i.status === 'failed' ? 'is-bad' : 'is-ok'}`}>{i.status}</span>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </section>
 
       {/* 创建基线抽屉 */}
       {createOpen && (

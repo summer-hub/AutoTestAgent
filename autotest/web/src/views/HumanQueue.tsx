@@ -125,20 +125,21 @@ export default function HumanQueuePage({ fixedLibraryId }: { fixedLibraryId?: nu
           预编译还是现编、网络库都要配 CA）；聚合并按影响面排序后，人看一组
           就能解决一批。这是全量规模化的前提。 */}
       {summary && summary.totals.open > 0 && (
-        <div className="card" style={{ marginTop: 12, borderColor: 'var(--accent-dim)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <b>跨库聚合</b>
-            <span className="muted" style={{ fontSize: 12 }}>
+        <section className="tk-panel">
+          <div className="tk-panel-head">
+            <span className="label">01 / Aggregate</span>
+            <span className="t">跨库聚合</span>
+            <span className="aside">
               待处理 {summary.totals.open} 条 · {summary.totals.groups} 组 · 涉及 {summary.totals.libraries} 个库
             </span>
-            <div style={{ flex: 1 }} />
-            <span className="link" style={{ fontSize: 12 }} onClick={loadSummary}>刷新</span>
           </div>
-          <div className="muted" style={{ fontSize: 11.8, marginTop: 4 }}>
-            按「库类别 × 阻塞原因」聚合，影响面大的组排前面——处理一组等于解决一批同类库。
-            类别为「未识别」的组说明这些库还没跑 L0 画像采集，先到「全量分析」页采集再处理。
-          </div>
-          <div style={{ marginTop: 8 }}>
+          <div className="tk-panel-body" style={{ padding: '10px 14px 6px' }}>
+            <div className="tk-note" style={{ marginTop: 0 }}>
+              按「库类别 × 阻塞原因」聚合，影响面大的组排前面——处理一组等于解决一批同类库。
+              类别为「未识别」的组说明这些库还没跑 L0 画像采集，先到「全量分析」页采集再处理。
+              <span className="link" style={{ marginLeft: 10, fontSize: 11.5 }} onClick={loadSummary}>刷新</span>
+            </div>
+            <div style={{ marginTop: 8 }}>
             {(summary.groups ?? []).slice(0, 12).map((g) => (
               <div key={`${g.kind}::${g.stage}`} style={{
                 display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
@@ -164,47 +165,52 @@ export default function HumanQueuePage({ fixedLibraryId }: { fixedLibraryId?: nu
                 …等共 {summary.groups.length} 组（按影响面排序，此处显示前 12 组）
               </div>
             )}
+            </div>
           </div>
-        </div>
+        </section>
       )}
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <div>
-          <div className="page-title" style={{ marginBottom: 0 }}>人工接管队列</div>
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">人工接管队列</h1>
           <div className="page-desc">
             自动跑不了的用例落在这里 · 每条都带「原因 / 需要你做什么 / 证据 / 回填结论」
             {data && <span className="muted"> · 待处理 {data.open} / 共 {data.total}</span>}
           </div>
         </div>
-        <div style={{ flex: 1 }} />
-        <select className="input" style={{ width: 240 }} value={libId} onChange={(e) => setLibId(Number(e.target.value))}>
-          {libs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
-        <button className={`btn sm ${onlyOpen ? 'primary' : ''}`} onClick={() => setOnlyOpen((v) => !v)}>
-          {onlyOpen ? '只看待处理' : '看全部'}
-        </button>
-        <button className="btn primary" disabled={busy || !libId} onClick={() => void triage()}>
-          {busy ? '分流中…' : '重跑分流'}
-        </button>
+        <div className="page-head-actions">
+          <select className="input" style={{ width: 240 }} value={libId} onChange={(e) => setLibId(Number(e.target.value))}>
+            {libs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+          <button className={`btn sm ${onlyOpen ? 'primary' : ''}`} onClick={() => setOnlyOpen((v) => !v)}>
+            {onlyOpen ? '只看待处理' : '看全部'}
+          </button>
+          <button className="btn primary" disabled={busy || !libId} onClick={() => void triage()}>
+            {busy ? '分流中…' : '重跑分流'}
+          </button>
+        </div>
       </div>
 
       {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
 
       {data && Object.keys(data.byStage).length > 0 && (
-        <div className="card" style={{ marginTop: 12 }}>
-          <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>阻塞类别分布</div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {Object.entries(data.byStage).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
-              <span key={k} className={`tag ${STAGE_COLOR[k as BlockerStage] ?? 'gray'}`}>
-                {STAGE_LABEL[k as BlockerStage] ?? k} {v}
-              </span>
-            ))}
-          </div>
+        <div className="tk-toolbar" style={{ margin: '4px 0 12px' }}>
+          <span className="tk-eyebrow" style={{ marginRight: 4 }}>阻塞类别分布</span>
+          {Object.entries(data.byStage).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
+            <span key={k} className={`tag ${STAGE_COLOR[k as BlockerStage] ?? 'gray'}`}>
+              {STAGE_LABEL[k as BlockerStage] ?? k} {v}
+            </span>
+          ))}
         </div>
       )}
 
-      <div className="card" style={{ marginTop: 12 }}>
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">02 / Queue</span>
+          <span className="t">待处理条目</span>
+          <span className="aside">{items.length} 条 · 回填结论会沉淀成知识条目</span>
+        </div>
         {loading ? (
           <div className="loading">加载中…</div>
         ) : items.length === 0 ? (
@@ -213,8 +219,16 @@ export default function HumanQueuePage({ fixedLibraryId }: { fixedLibraryId?: nu
             并把阻塞项按类别入队（需要已经跑过可测性判定与接口采集）。
           </div>
         ) : (
-          items.map((it) => (
-            <div key={it.id} className="card" style={{ marginBottom: 10, borderColor: it.status === 'open' ? 'var(--amber-dim)' : 'var(--border)' }}>
+          <div className="tk-list">
+            {items.map((it) => (
+              <div
+                key={it.id}
+                className="tk-row"
+                style={{
+                  gridTemplateColumns: 'minmax(0, 1fr)',
+                  borderLeft: it.status === 'open' ? '2px solid var(--amber)' : '2px solid transparent',
+                }}
+              >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span className={`tag ${STAGE_COLOR[it.stage] ?? 'gray'}`}>{STAGE_LABEL[it.stage] ?? it.stage}</span>
                 <span className="mono" style={{ fontSize: 12 }}>{it.caseNo || '（无关联用例）'}</span>
@@ -275,9 +289,10 @@ export default function HumanQueuePage({ fixedLibraryId }: { fixedLibraryId?: nu
                 </div>
               )}
             </div>
-          ))
+            ))}
+          </div>
         )}
-      </div>
+      </section>
     </>
   );
 }
