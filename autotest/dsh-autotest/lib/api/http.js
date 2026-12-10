@@ -81,6 +81,105 @@ function requiredRole(r) {
         return r.role;
     return r.method === 'GET' ? 'viewer' : 'operator';
 }
+/** 从 body 里安全取非空整数 id 列表（批量接口共用）。 */
+function idListOf(args) {
+    const raw = args.body?.ids;
+    if (!Array.isArray(raw))
+        return [];
+    return raw.map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 500);
+}
+/** 短而稳定的 target：全量 id 会撑爆审批表，取前 20 个 + 数量做指纹。 */
+function idsDigest(ids) {
+    const head = [...ids].sort((a, b) => a - b).slice(0, 20).join(',');
+    return `${ids.length}:${head}`;
+}
+const CENTRAL_APPROVALS = {
+    'POST /cases/batch-delete': {
+        kind: 'case.batch_delete',
+        target: (a) => `case:batch-delete:${idsDigest(idListOf(a))}`,
+        payload: (a) => ({ ids: idListOf(a) }),
+    },
+    'PUT /cases/batch-status': {
+        kind: 'case.batch_status',
+        target: (a) => `case:batch-status:${String(a.body?.status ?? '')}:${idsDigest(idListOf(a))}`,
+        payload: (a) => ({ ids: idListOf(a), status: a.body?.status }),
+    },
+    'PUT /repos/:libraryId/file': {
+        kind: 'script.write',
+        target: (a) => `script:${a.params.libraryId}:${a.query.get('root') ?? 'repos'}:${a.query.get('path') ?? ''}:write`,
+        payload: (a) => ({ libraryId: a.params.libraryId, path: a.query.get('path') ?? '' }),
+    },
+    'POST /scripts/run': {
+        kind: 'device.run',
+        target: (a) => `script:run:${String(a.body?.libraryId ?? '')}:${String(a.body?.name ?? '')}`,
+        payload: (a) => ({ libraryId: a.body?.libraryId, name: a.body?.name }),
+    },
+    'DELETE /analyses/round/:round': { kind: 'analysis.delete', target: (a) => `analyses:round:${a.params.round}` },
+    'DELETE /analyses/library/:libraryId': { kind: 'analysis.delete', target: (a) => `analyses:library:${a.params.libraryId}` },
+    'DELETE /analyses/:id': { kind: 'analysis.delete', target: (a) => `analyses:${a.params.id}` },
+    'POST /workspace/open': {
+        kind: 'workspace.open',
+        target: (a) => `workspace:${String(a.body?.path ?? '') || '(default)'}`,
+    },
+};
+/**
+ * 已经在 handler / service 层挂过闸门的路由（历史路径，保留是为了不重复建审批单）。
+ * 审计时把它们视为「已受控」，但**新增路由不要再往这里加**——进 CENTRAL_APPROVALS。
+ */
+const HANDLER_GATED = new Set([
+    'DELETE /libraries/:id', // library.delete
+    'DELETE /cases/:id', // case.delete
+    'DELETE /tasks/:id', // task.delete
+    'DELETE /repos/:libraryId/file', // script.delete
+    'POST /cases/:id/script', // 走 bindCaseScript → script.generate
+    'POST /cases/:id/script/regenerate', // 同上
+]);
+/** DELETE 路由里明确不需要审批的（附理由）。新增 DELETE 路由必须落到三处之一，否则自检失败。 */
+const DELETE_EXEMPT = {
+    'DELETE /auth/keys/:id': '吊销凭据是收紧权限的动作，且本身要求 admin',
+    'DELETE /env/profiles/:id': '环境画像可重建，不级联删用例/执行历史',
+    'DELETE /agent/bindings/:id': '解绑 agent 只是回到内置默认',
+    'DELETE /requirements/:id/cases/:caseId': '解除需求↔用例关联（不删数据本体）',
+    'DELETE /cases/:id/links/:symbolId': '解除用例↔接口关联（不删数据本体）',
+    'DELETE /models/:id': '删除模型配置（凭据外置，不影响业务数据）',
+    'DELETE /prompts/:id': '删除提示词模板（内置模板不可删）',
+    'DELETE /plans/:id': '删除执行计划（有运行记录时接口自行拒绝，见实现）',
+    'DELETE /baselines/:id': '删除基线（被计划引用时接口自行拒绝，见实现）',
+    'DELETE /scenario-assets/:id': '删除场景资产（可重建，版本记录保留）',
+    'DELETE /devices/:id': '删除历史设备记录（不触碰真机）',
+};
+/** 自检用：必须受控的路由是否都挂了闸门。 */
+export function auditApprovalCoverage() {
+    const gated = [];
+    const missing = [];
+    for (const [key, gate] of Object.entries(CENTRAL_APPROVALS)) {
+        const [method, pattern] = key.split(' ');
+        const rt = routes.find((r) => r.method === method && r.pattern === pattern);
+        if (rt)
+            gated.push(key);
+        else
+            missing.push(key); // 表里写了路由却没注册（改路由忘了改表）
+    }
+    // 反向：已知必须受控、但既不在中央表也不在 handler 名单里的（新增危险路由会掉进来）
+    for (const key of [...HANDLER_GATED]) {
+        const [method, pattern] = key.split(' ');
+        if (!routes.some((r) => r.method === method && r.pattern === pattern))
+            missing.push(`${key}（HANDLER_GATED 里有但路由不存在）`);
+    }
+    void gated;
+    const routesAll = routes.filter((r) => r.keys.length === 0 || true);
+    const unclassifiedDeletes = routesAll
+        .filter((r) => r.method === 'DELETE')
+        .map((r) => `DELETE ${r.pattern}`)
+        .filter((k) => !CENTRAL_APPROVALS[k] && !HANDLER_GATED.has(k) && !DELETE_EXEMPT[k]);
+    return { missing, unclassifiedDeletes, gated: Object.keys(CENTRAL_APPROVALS) };
+}
+/** 请求方身份（写进审批单 requested_by；自动审批关闭时用于"不能自批自决"）。 */
+function requesterOf(auth) {
+    if (!auth)
+        return 'web';
+    return auth.keyId ? `key#${auth.keyId}` : `via:${auth.via ?? 'unknown'}`;
+}
 /** 读缓存 → 未命中执行并回填。 */
 async function withCache(key, fn) {
     const hit = await cacheGet(key);
@@ -330,6 +429,12 @@ export function makeApiHandler(llm) {
             // 401/403 由下方既有 catch 统一出参；拒绝发生在读 body 之前，未认证请求不消耗解析成本。
             const auth = await enforceAuth(req, requiredRole(matched), { authOpen: matched.authOpen });
             const body = ['POST', 'PUT', 'PATCH'].includes(method) ? await readBody(req) : {};
+            // 中央审批闸门：危险路由在执行业务前统一过闸（autoApprove 开启时直通，零开销）
+            const gate = CENTRAL_APPROVALS[`${method} ${matched.pattern}`];
+            if (gate) {
+                const args = { params, query, body, req, auth };
+                await requireApproval(gate.kind, gate.target(args), gate.payload ? gate.payload(args) : {}, requesterOf(auth));
+            }
             if (matched.llm)
                 await checkLlmRate();
             const data = await matched.handler({ params, query, body, req, auth });
@@ -452,14 +557,21 @@ function defineRoutes(llm) {
         return { items, pending: await pendingApprovalCount() };
     });
     route('GET', '/approvals/pending-count', async () => ({ pending: await pendingApprovalCount() }));
-    route('POST', '/approvals/:id/decide', async ({ params, body }) => {
+    // 人工审批决策（P1 安全修复）：
+    //   - 只允许 admin 决策（以前是 operator，等于"发起人自己批自己"）；
+    //   - 决策人身份从鉴权上下文取，不再接受 body.decidedBy 自报（审计字段以前可随意伪造）；
+    //   - 开启认证时禁止自批自决（发起人 == 决策人直接 403）。
+    route('POST', '/approvals/:id/decide', async ({ params, body, auth }) => {
         const b = (body ?? {});
         if (b.decision !== 'approve' && b.decision !== 'reject')
             throw Object.assign(new Error('decision 必须是 approve/reject'), { statusCode: 400 });
-        const r = await decideApproval(Number(params.id), b.decision, String(b.decidedBy ?? 'web'), String(b.reason ?? ''));
-        console.log(`[autotest] 审批 #${params.id} → ${r.status}（by ${String(b.decidedBy ?? 'web')}）`);
+        const decider = requesterOf(auth);
+        const r = await decideApproval(Number(params.id), b.decision, decider, String(b.reason ?? ''), {
+            forbidSelf: auth !== null,
+        });
+        console.log(`[autotest] 审批 #${params.id} → ${r.status}（by ${decider}）`);
         return r;
-    }, { role: 'operator' });
+    }, { role: 'admin' });
     // ---- 工作区 ----
     route('GET', '/workspace/info', async () => {
         const setting = String(getSetting('app.workspace', '') || '').trim();

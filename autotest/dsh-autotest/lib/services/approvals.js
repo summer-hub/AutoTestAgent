@@ -27,6 +27,13 @@ export const APPROVAL_KIND_LABEL = {
     'env.step': '执行环境准备步骤（构建/装包，会改动工程与真机）',
     'env.run': '执行整套环境准备（多步骤，可能构建并安装到真机）',
     'agent.external': '执行外部 Agent 命令',
+    // 批次 2 新增（中央审批闸门）：这些入口以前完全没有闸门
+    'case.batch_delete': '批量删除用例（连带版本、执行与分析记录）',
+    'case.batch_status': '批量修改用例状态（会影响"通过率"口径）',
+    'script.write': '写入工程目录内的脚本文件（会被真机执行）',
+    'device.run': '在真机上执行脚本',
+    'analysis.delete': '删除分析结果（按轮次 / 按库 / 单条）',
+    'workspace.open': '创建并打开任意工作区路径',
 };
 export function autoApproveEnabled() {
     return getSetting('exec.autoApprove', true) === true;
@@ -97,15 +104,20 @@ export async function pendingApprovalCount() {
     return Number(row?.n ?? 0);
 }
 /** 人工决策：approve → 签发待消费令牌；reject → 拒绝（重试仍被拦）。 */
-export async function decideApproval(id, decision, decidedBy, reason = '') {
+export async function decideApproval(id, decision, decidedBy, reason = '', opts = {}) {
     if (decision !== 'approve' && decision !== 'reject') {
         throw Object.assign(new Error('decision 必须是 approve/reject'), { statusCode: 400 });
     }
-    const row = await getDb().prepare('SELECT id, status FROM approvals WHERE id = ?').get(id);
+    const row = await getDb().prepare('SELECT id, status, requested_by FROM approvals WHERE id = ?')
+        .get(id);
     if (!row)
         throw Object.assign(new Error('审批不存在'), { statusCode: 404 });
     if (row.status !== 'pending')
         throw Object.assign(new Error(`该审批已是终态（${row.status}），不能重复决策`), { statusCode: 409 });
+    // 职责分离：发起人不能自己批自己（只在有身份的部署里强制；认证关闭时没有身份可比）
+    if (opts.forbidSelf && row.requested_by && row.requested_by === decidedBy) {
+        throw Object.assign(new Error(`不能自批自决：「${decidedBy}」是这条审批的发起人，请换一个 admin 身份批准`), { statusCode: 403 });
+    }
     const status = decision === 'approve' ? 'approved' : 'rejected';
     await getDb().prepare(`UPDATE approvals SET status = ?, decided_by = ?, reason = ?, decided_at = ? WHERE id = ?`)
         .run(status, decidedBy || 'web', reason, now(), id);

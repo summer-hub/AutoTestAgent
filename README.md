@@ -282,7 +282,7 @@ powershell -ExecutionPolicy Bypass -File docs/deploy/fix-dsh-community-plugin.ps
 ```bash
 cd autotest
 npm run build:standalone   # 构建独立版前端（dist/web）+ 服务端（lib/standalone.js）
-npm start                  # 默认监听 0.0.0.0:3280，打开 http://127.0.0.1:3280/
+npm start                  # 默认只监听 127.0.0.1:3280（对外需显式 AUTOTEST_HOST=0.0.0.0）
 ```
 
 - LLM 不依赖 DSH：在页面「设置 → 自定义模型」里维护 models 表（OpenAI 兼容协议）；

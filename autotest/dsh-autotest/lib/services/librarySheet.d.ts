@@ -83,13 +83,6 @@ export interface ExistingLibrary {
 }
 /** 计算同步计划（纯函数：给同一份表与库表，结果永远一致，便于预览与实际执行对齐）。 */
 export declare function diffLibrarySheet(entries: SheetEntry[], existing: ExistingLibrary[], problems?: SheetProblem[]): LibrarySyncPlan;
-/**
- * 表文件路径解析：**显式指定的路径优先且不兜底**。
- *
- * 「指定了文件但文件不在」必须报错，不能悄悄换一个文件去同步 ——
- * 否则人会以为同步的是自己刚改的那份表，实际同步的是另一个目录里的旧文件，
- * 269 个库整批写错却毫无提示（这个坑自检里已经踩到过一次）。
- */
 export declare function resolveSheetPath(explicit?: string): {
     file: string;
     exists: boolean;

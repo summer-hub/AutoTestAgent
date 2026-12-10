@@ -151,6 +151,7 @@ setSetting('auth.enabled', true);
 setSetting('auth.allowLocalBypass', false);
 const viewer = await createApiKey({ name: 'a-viewer', role: 'viewer' });
 const operator = await createApiKey({ name: 'a-operator', role: 'operator' });
+const admin = await createApiKey({ name: 'a-admin', role: 'admin' });
 const noKey = await raw('DELETE', `/cases/${case3Id}`);
 check(noKey.status === 401, 'auth 开启：无 Key 删用例 → 401', `status=${noKey.status}`);
 const vDel = await raw('DELETE', `/cases/${case3Id}`, { headers: bearer(viewer.key) });
@@ -159,9 +160,14 @@ const oDel = await raw('DELETE', `/cases/${case3Id}`, { headers: bearer(operator
 check(oDel.status === 409 && oDel.text.includes('人工审批'), 'operator 删用例 → 409 待批（闸门在鉴权后）', `status=${oDel.status}`);
 const item3 = (await listApprovals('pending')).find((i) => i.target === `case:${case3Id}:delete`);
 const vDecide = await raw('POST', `/approvals/${item3.id}/decide`, { headers: bearer(viewer.key), body: { decision: 'approve' } });
-check(vDecide.status === 403, 'viewer 审批 → 403（决策限 operator）', `status=${vDecide.status}`);
-const oDecide = await raw('POST', `/approvals/${item3.id}/decide`, { headers: bearer(operator.key), body: { decision: 'approve', reason: '自检批准' } });
-check(oDecide.status === 200, 'operator 审批 → 200', `status=${oDecide.status}`);
+check(vDecide.status === 403, 'viewer 审批 → 403（决策限 admin）', `status=${vDecide.status}`);
+// 批次 2：审批决策从 operator 提到 admin —— 发起人（operator）自己不能批，必须换 admin 身份
+const oDecide = await raw('POST', `/approvals/${item3.id}/decide`, { headers: bearer(operator.key), body: { decision: 'approve', reason: '自己批自己' } });
+check(oDecide.status === 403, '★ operator 不能决策审批（决策限 admin，职责分离）', `status=${oDecide.status}`);
+const aDecide = await raw('POST', `/approvals/${item3.id}/decide`, { headers: bearer(admin.key), body: { decision: 'approve', reason: '自检批准' } });
+check(aDecide.status === 200, 'admin 审批 → 200', `status=${aDecide.status}`);
+const decidedRow = await getDb().prepare('SELECT decided_by FROM approvals WHERE id = ?').get(item3.id);
+check(String(decidedRow?.decided_by ?? '') === `key#${admin.id}`, '★ decided_by 记录真实 admin 身份（不再取 body.decidedBy）', String(decidedRow?.decided_by));
 const vList = await raw('GET', '/approvals', { headers: bearer(viewer.key) });
 check(vList.status === 200, 'viewer 可看审批列表（只读）', `status=${vList.status}`);
 const oDel2 = await raw('DELETE', `/cases/${case3Id}`, { headers: bearer(operator.key) });

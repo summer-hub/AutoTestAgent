@@ -7,6 +7,9 @@ export interface AuthContext {
 }
 export declare function authEnabled(): boolean;
 export declare function localBypassEnabled(): boolean;
+export declare function hasProxyHeaders(req: IncomingMessage): boolean;
+/** 是否允许走回环豁免：必须是本机直连（socket 回环）且没有代理转发头。 */
+export declare function bypassEligible(req: IncomingMessage): boolean;
 export interface CreatedApiKey {
     id: number;
     name: string;

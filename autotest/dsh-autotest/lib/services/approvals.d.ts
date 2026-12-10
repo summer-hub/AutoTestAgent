@@ -33,7 +33,9 @@ export interface ApprovalInfo {
 export declare function listApprovals(status?: string, limit?: number): Promise<ApprovalInfo[]>;
 export declare function pendingApprovalCount(): Promise<number>;
 /** 人工决策：approve → 签发待消费令牌；reject → 拒绝（重试仍被拦）。 */
-export declare function decideApproval(id: number, decision: 'approve' | 'reject', decidedBy: string, reason?: string): Promise<{
+export declare function decideApproval(id: number, decision: 'approve' | 'reject', decidedBy: string, reason?: string, opts?: {
+    forbidSelf?: boolean;
+}): Promise<{
     ok: boolean;
     status: string;
 }>;

@@ -40,6 +40,9 @@ import { installTelemetry } from './services/telemetry.js';
 import { logSkillLockSummary } from './services/skillLock.js';
 import { reapOnStartup } from './services/reaper.js';
 import { getSetting } from './services/settings.js';
+import { authEnabled } from './services/auth.js';
+import { localBypassEnabled } from './services/auth.js';
+import { resolveListenHost, listenWarning } from './services/netConfig.js';
 // ---------- 环境变量 ----------
 function envStr(key, def) {
     const v = String(process.env[key] ?? '').trim();
@@ -256,8 +259,12 @@ async function boot() {
         socket.destroy();
     });
     // 7. 监听（AUTOTEST_PORT=0 → 随机端口，并向 stdout 打印 AUTOTEST_LISTENING=<port>，桌面端据此导航）
-    const host = envStr('AUTOTEST_HOST', '0.0.0.0');
+    // 默认只听回环（P0 安全修复）：旧默认 0.0.0.0 等于把写接口暴露给整个局域网。
+    const host = resolveListenHost();
     const port = envInt('AUTOTEST_PORT', 3280);
+    const exposeWarn = listenWarning(host, authEnabled(), localBypassEnabled());
+    if (exposeWarn)
+        console.warn(exposeWarn);
     await new Promise((resolve, reject) => {
         server.once('error', reject);
         server.listen(port, host, () => resolve());

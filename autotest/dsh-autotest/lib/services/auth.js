@@ -32,6 +32,26 @@ function newKeyPlain() {
         out += ALPHABET[b % ALPHABET.length];
     return `at_${out}`;
 }
+/**
+ * 「本机回环豁免」的判据（P0 安全修复）。
+ *
+ * 旧实现只看 `req.socket.remoteAddress` 是否回环。问题：按部署文档把 nginx 与服务放同一台机器
+ * 反代到 127.0.0.1 时，**所有外部请求的 socket 地址都是 127.0.0.1** —— 豁免原地膨胀成
+ * 「任何能访问 nginx 的人都是 admin」，认证开着也救不回来。
+ *
+ * 现在：只要请求带着任何代理转发头，就不认为它是"本机直连"，一律要求 API Key（fail closed）。
+ * 这不是完美的信任边界（真正的解法是显式可信代理白名单），但它把最常见的裸机反代场景堵住了，
+ * 且不需要新增配置。
+ */
+const PROXY_HEADERS = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', 'forwarded', 'via'];
+export function hasProxyHeaders(req) {
+    const h = req.headers;
+    return PROXY_HEADERS.some((k) => h[k] !== undefined && String(h[k]).trim() !== '');
+}
+/** 是否允许走回环豁免：必须是本机直连（socket 回环）且没有代理转发头。 */
+export function bypassEligible(req) {
+    return localBypassEnabled() && isLoopback(req.socket.remoteAddress) && !hasProxyHeaders(req);
+}
 function isLoopback(addr) {
     const a = String(addr ?? '').replace(/^::ffff:/, '');
     return a === '127.0.0.1' || a === '::1' || a === 'localhost';
@@ -110,7 +130,7 @@ export async function enforceAuth(req, required, opts = {}) {
         }
         return { role: key.role, keyId: key.id, via: 'key' };
     }
-    if (localBypassEnabled() && isLoopback(req.socket.remoteAddress)) {
+    if (bypassEligible(req)) {
         return { role: 'admin', keyId: null, via: 'bypass' };
     }
     throw Object.assign(new Error('需要 API Key：请在请求头携带 Authorization: Bearer <apiKey>（本机回环请求可在系统配置关闭 allowLocalBypass 收紧）'), { statusCode: 401 });
@@ -126,7 +146,7 @@ export async function currentAuthContext(req) {
         if (key)
             return { ...base, role: key.role, via: 'key' };
     }
-    if (localBypassEnabled() && isLoopback(req.socket.remoteAddress)) {
+    if (bypassEligible(req)) {
         return { ...base, role: 'admin', via: 'bypass' };
     }
     return base;

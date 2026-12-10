@@ -33,7 +33,7 @@ npm run build:standalone
 
 ```bash
 npm start                    # = cd dsh-autotest && node lib/standalone.js
-# 默认监听 0.0.0.0:3280
+# 默认只监听 127.0.0.1:3280（对外需显式 AUTOTEST_HOST=0.0.0.0，且必须先开认证）
 # 打开 http://127.0.0.1:3280/
 ```
 
@@ -41,7 +41,7 @@ npm start                    # = cd dsh-autotest && node lib/standalone.js
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `AUTOTEST_HOST` | `0.0.0.0` | 监听地址（仅本机用可设 `127.0.0.1`） |
+| `AUTOTEST_HOST` | `127.0.0.1` | 监听地址；默认只回环，对外必须显式设 `0.0.0.0`（启动时会提示风险） |
 | `AUTOTEST_PORT` | `3280` | `0` = 随机端口，并向 stdout 打印 `AUTOTEST_LISTENING=<port>`（桌面端依赖此行） |
 | `AUTOTEST_DATA_DIR` | 安装根 `autotest-data` | SQLite 库 / `.mysql-url` / xlsx 落点 |
 | `AUTOTEST_WORKSPACE` | 启动目录下 `workspace` | 仓库克隆 / 脚本 / 知识库根目录（**建议设固定路径**） |
@@ -120,7 +120,9 @@ cd dsh-autotest && npx tsx scripts/migrate-sqlite-to-mysql.ts
 ### 8. 安全说明
 
 - API **无账号体系**（打开即用，与插件一致），依赖同源闸门防跨站写入：`Origin`/`Sec-Fetch-Site` 与 Host 不一致 → 403；`Content-Type` 必须 `application/json`；请求体上限 2MB；
-- 绑定 `0.0.0.0` 时上述闸门是主要防线，**不要**再叠一层匿名可写的反向代理而不做访问控制；内网/本机使用建议 `AUTOTEST_HOST=127.0.0.1`；
+- 绑定 `0.0.0.0` 时上述闸门是主要防线，**不要**再叠一层匿名可写的反向代理而不做访问控制；默认就是 `AUTOTEST_HOST=127.0.0.1`（只回环），对外必须显式设置并在启动日志里确认告警；
+- **反向代理场景**：`auth.allowLocalBypass` 的回环豁免只对「本机直连」生效 —— 请求只要带 `X-Forwarded-For` / `X-Real-IP` / `Forwarded` 等任一代理头，就不再享受豁免，必须携带 API Key（fail closed）。所以 nginx/网关放在同一台机器上反代时，外部用户不会被当成 admin；但也因此**开启认证后必须给调用方发 Key**。
+- **危险操作审批**：批量删用例 / 批量改状态 / 写工程脚本 / 真机执行 / 删分析结果 / 打开工作区路径都在分发器统一过闸（`exec.autoApprove=false` 时进人工队列）；审批只能由 **admin** 决策，且**发起人不能自己批自己**。
 - 模型端点限定 http(s)，拒绝链路本地/云元数据地址（防密钥外泄）；
 - `GET /settings` 的 MySQL/Redis 连接串、`GET /models` 的 API Key 均脱敏返回。
 

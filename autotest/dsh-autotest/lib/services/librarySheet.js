@@ -16,7 +16,7 @@ import path from 'node:path';
 import XLSX from 'xlsx';
 import { getDb, now } from '../db/connection.js';
 import { dataDir } from '../db/sqlite.js';
-import { normalizeRepoUrl, splitRepoUrl } from './gitRepo.js';
+import { normalizeRepoUrl, splitRepoUrl, workspaceDir } from './gitRepo.js';
 import { getSetting } from './settings.js';
 // ---------- 纯函数区（离线自检覆盖） ----------
 const NAME_HEADERS = ['三方库名称', '库名', '库名称', '名称', '三方库', 'name', 'library'];
@@ -133,11 +133,30 @@ export function diffLibrarySheet(entries, existing, problems = []) {
  * 否则人会以为同步的是自己刚改的那份表，实际同步的是另一个目录里的旧文件，
  * 269 个库整批写错却毫无提示（这个坑自检里已经踩到过一次）。
  */
+/**
+ * 表格路径允许范围（P1 安全修复）。
+ *
+ * 旧实现 `path.isAbsolute(outFile) ? outFile : …` 让任何 operator 都能把 xlsx 写到任意可写路径
+ * （sqlite 库、源码、系统配置），等于一个「任意文件写入」原语；读路径同理构成任意路径探测。
+ * 现在只允许：数据目录、工作区、以及 AUTOTEST_SHEET_ROOTS 显式追加的目录。
+ */
+function assertAllowedSheetPath(file) {
+    const resolved = path.resolve(file);
+    const roots = [dataDir(), workspaceDir(), ...String(process.env.AUTOTEST_SHEET_ROOTS ?? '').split(path.delimiter)]
+        .map((r) => String(r ?? '').trim())
+        .filter(Boolean)
+        .map((r) => path.resolve(r));
+    const inside = roots.some((root) => resolved === root || resolved.startsWith(root + path.sep));
+    if (!inside) {
+        throw Object.assign(new Error(`表格路径越界：${resolved} 不在数据目录 / 工作区内（需要时可用 AUTOTEST_SHEET_ROOTS 追加允许目录）`), { statusCode: 400 });
+    }
+    return resolved;
+}
 export function resolveSheetPath(explicit) {
     const configured = String(explicit ?? getSetting('libraries.xlsxPath', '') ?? '').trim();
     if (configured) {
         // 相对路径按数据目录解析（数据目录已迁出插件包，见 db/sqlite.ts）
-        const file = path.isAbsolute(configured) ? configured : path.resolve(dataDir(), configured);
+        const file = assertAllowedSheetPath(path.isAbsolute(configured) ? configured : path.resolve(dataDir(), configured));
         return { file, exists: fs.existsSync(file), tried: [file] };
     }
     const candidates = [
@@ -217,7 +236,7 @@ export async function exportLibrariesSheet(outFile) {
     ]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([header, ...data]), '库状态');
-    const file = outFile && path.isAbsolute(outFile) ? outFile : path.join(dataDir(), outFile || '三方库测试表.库状态回写.xlsx');
+    const file = assertAllowedSheetPath(outFile && path.isAbsolute(outFile) ? outFile : path.join(dataDir(), outFile || '三方库测试表.库状态回写.xlsx'));
     XLSX.writeFile(wb, file);
     return { file, rows: data.length };
 }
