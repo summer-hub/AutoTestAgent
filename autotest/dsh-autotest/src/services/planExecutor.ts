@@ -12,9 +12,10 @@ import path from 'node:path';
 import { getDb, now } from '../db/connection.js';
 import { hdcAvailable, listTargets } from './hdc.js';
 import { getSetting } from './settings.js';
-import { ensureHypiumProject, hypiumProjectDir, hypiumCaseScriptPath, caseClassName } from './hypiumGen.js';
+import { ensureHypiumProject, hypiumProjectDir, hypiumCaseScriptPath, caseClassName, countScriptAssertions } from './hypiumGen.js';
 import { detectPython, runHypiumModule, probePythons, describePythonProbe } from './hypiumRunner.js';
 import { recordScriptRun } from './scriptBinding.js';
+import { detectFalsePass } from './oracle.js';
 import { nextRunNo, resolveBaselineForRun, getBaselineDetail, type BaselineDetail } from './baseline.js';
 import { recordRunItemAssets } from './scenarioAssets.js';
 
@@ -250,21 +251,45 @@ async function runPlanOnce(planId: number, plan: PlanRow, t: string): Promise<vo
   }
 
   // ---- executions 写入（含 B1 追溯列）----
-  const caseMetaCache = new Map<number, { version: number | null; snapshotJson: string | null }>();
-  const caseMeta = async (caseId: number): Promise<{ version: number | null; snapshotJson: string | null }> => {
+  interface CaseMeta {
+    version: number | null; snapshotJson: string | null;
+    /** 用例判据（oracle_json 解析后）——反假通过要用 */
+    oracles: unknown;
+    /** 用例步骤原文（判断有没有显式验证动作） */
+    steps: string[];
+    /** 声明的判据条数 */
+    oracleCount: number;
+  }
+  const caseMetaCache = new Map<number, CaseMeta>();
+  const caseMeta = async (caseId: number): Promise<CaseMeta> => {
     if (!caseMetaCache.has(caseId)) {
       const row = await db.prepare(
-        `SELECT c.current_version AS v, cv.snapshot AS s FROM cases c
-         LEFT JOIN case_versions cv ON cv.case_id = c.id AND cv.version = c.current_version
-         WHERE c.id = ?`,
-      ).get<{ v: number | null; s: string | null }>(caseId);
-      caseMetaCache.set(caseId, row ? { version: row.v ?? null, snapshotJson: row.s ?? null } : { version: null, snapshotJson: null });
+        `SELECT c.current_version AS v, cv.snapshot AS s, c.oracle_json AS o, c.steps AS st
+           FROM cases c
+           LEFT JOIN case_versions cv ON cv.case_id = c.id AND cv.version = c.current_version
+          WHERE c.id = ?`,
+      ).get<{ v: number | null; s: string | null; o: string | null; st: string | null }>(caseId);
+      let oracles: unknown = [];
+      try { oracles = JSON.parse(row?.o || '[]'); } catch { oracles = []; }
+      let steps: string[] = [];
+      try { steps = JSON.parse(row?.st || '[]') as string[]; } catch { steps = []; }
+      caseMetaCache.set(caseId, {
+        version: row?.v ?? null,
+        snapshotJson: row?.s ?? null,
+        oracles,
+        steps,
+        oracleCount: Array.isArray(oracles) ? oracles.length : 0,
+      });
     }
     return caseMetaCache.get(caseId)!;
   };
 
   /** actual_json（设计 §6.6）：steps 可为整批 summary，但 result/baseline/caseVersion 必填。 */
-  const buildActualJson = (ctx: RunItemCtx | undefined, caseVersion: number | null, status: string, reason: string, steps: Array<Record<string, unknown>>, startedAt: string, finishedAt: string): string => {
+  const buildActualJson = (
+    ctx: RunItemCtx | undefined, caseVersion: number | null, status: string, reason: string,
+    steps: Array<Record<string, unknown>>, startedAt: string, finishedAt: string,
+    oracleFacts?: { declared: number; checked: number; falsePass: boolean; reason?: string },
+  ): string => {
     return JSON.stringify({
       schemaVersion: 1,
       baseline: ctx ? { id: ctx.baselineId, no: ctx.baselineNo, commit: ctx.commitSha, version: ctx.libraryVersion } : null,
@@ -275,6 +300,11 @@ async function runPlanOnce(planId: number, plan: PlanRow, t: string): Promise<vo
       finishedAt,
       result: { status, reason },
       steps,
+      /** 反假通过事实：声明了几条判据 / 脚本里实际有几条断言 / 是否被判假通过。
+       *  质量报表（/libraries/:id/quality）从这里取 oraclesChecked —— 不能再拿"声明条数"冒充已校验。 */
+      oracles: oracleFacts
+        ? { declared: oracleFacts.declared, checked: oracleFacts.checked, falsePass: oracleFacts.falsePass, reason: oracleFacts.reason }
+        : undefined,
       untracedReason: ctx ? undefined : (baselineEnabled ? '库无本地克隆或基线解析失败，本次执行未纳入基线追溯' : '基线功能已关闭（feature.baseline=false）'),
     });
   };
@@ -331,22 +361,51 @@ async function runPlanOnce(planId: number, plan: PlanRow, t: string): Promise<vo
       const durationMs = Date.now() - t0;
       const meta = await caseMeta(item.row.id);
       const stepDesc = `运行 Hypium 脚本 ${item.moduleStem}.py${attempts > 1 ? `（重试 ${attempts - 1} 次）` : ''}`;
-      const stepsJson = [{ seq: 1, desc: stepDesc, status: result.status, durationMs }];
+      const stepsJson: Array<Record<string, unknown>> = [{ seq: 1, desc: stepDesc, status: result.status, durationMs }];
+
+      // ---- 反假通过（本轮修复）：脚本通过 ≠ 用例通过 ----
+      // 以前这里只看 Hypium 报告，oracle 完全没参与；质量门槛又拿"声明条数"冒充已校验，
+      // 于是"脚本没断言/断言与判据无关"也能记 passed。现在：
+      //   1) 脚本里实际断言条数（真数，不是声明数）；
+      //   2) 用用例自己的 oracle 跑 detectFalsePass；
+      //   3) 判为假通过就落 failed，并把理由写进 actual_json，供质量报表回查。
+      const oraclesChecked = result.status === 'passed' ? countScriptAssertions(item.scriptPath ?? '') : 0;
+      const verdict = result.status === 'passed'
+        ? detectFalsePass(meta.oracles, {
+          passed: true,
+          steps: meta.steps,
+          stepResults: [{ desc: stepDesc, status: 'passed' }],
+          oraclesChecked,
+        })
+        : { falsePass: false, severity: 'none' as const, reason: '' };
+      const finalStatus = verdict.falsePass ? 'failed' : result.status;
+      const falsePassReason = verdict.falsePass
+        ? `假通过拦截：${verdict.reason}（脚本断言 ${oraclesChecked} 条 / 用例声明判据 ${meta.oracleCount} 条）`
+        : '';
+      if (verdict.falsePass) {
+        stepsJson.push({ seq: 2, desc: '反假通过校验：脚本断言没能覆盖用例判据，判失败', status: 'failed', durationMs: 0 });
+      }
+
       await insExec.run(
-        planId, item.row.id, item.row.library_id, deviceId, result.status,
+        planId, item.row.id, item.row.library_id, deviceId, finalStatus,
         JSON.stringify(stepsJson),
         planTraceId,
         testRunId, ctx?.itemId ?? null, ctx?.baselineId ?? null, meta.version, meta.snapshotJson,
         ctx?.libraryVersion ?? '', ctx?.commitSha ?? '',
-        buildActualJson(ctx, meta.version, result.status, result.status === 'failed' ? result.log.slice(0, 500) : '', stepsJson, t, now()),
-        realThinking(item.row, result.status, result.log),
-        [`[${now()}] 设备 ${deviceSerial} · ${item.row.case_no} · python main.py ${item.moduleStem}`, result.log].join('\n'),
+        buildActualJson(
+          ctx, meta.version, finalStatus,
+          falsePassReason || (result.status === 'failed' ? result.log.slice(0, 500) : ''),
+          stepsJson, t, now(),
+          { declared: meta.oracleCount, checked: oraclesChecked, falsePass: verdict.falsePass, reason: verdict.falsePass ? verdict.reason : undefined },
+        ),
+        realThinking(item.row, finalStatus as 'passed' | 'failed', verdict.falsePass ? falsePassReason : result.log),
+        [`[${now()}] 设备 ${deviceSerial} · ${item.row.case_no} · python main.py ${item.moduleStem}`, falsePassReason, result.log].filter(Boolean).join('\n'),
         t, now(),
       );
       done++;
-      if (result.status === 'passed') passed++; else failed++;
+      if (finalStatus === 'passed') passed++; else failed++;
       // P8：脚本执行结果回写绑定（供 flaky 识别与"这个脚本到底跑没跑过"）
-      try { await recordScriptRun(item.row.id, result.status); } catch { /* 回写失败不影响执行结果 */ }
+      try { await recordScriptRun(item.row.id, finalStatus); } catch { /* 回写失败不影响执行结果 */ }
       if (result.status === 'failed' && failPolicy === 'abort_library') {
         for (const rest of boundItems.slice(idx + 1)) {
           done++;
@@ -365,7 +424,7 @@ async function runPlanOnce(planId: number, plan: PlanRow, t: string): Promise<vo
         }
         break;
       }
-      await setProgress(2 + (done / total) * 95, `${done}/${total} · ${item.row.case_no} ${result.status === 'passed' ? '通过' : '失败'}`);
+      await setProgress(2 + (done / total) * 95, `${done}/${total} · ${item.row.case_no} ${finalStatus === 'passed' ? '通过' : verdict.falsePass ? '假通过拦截' : '失败'}`);
     }
     // 该库执行结束，收口 run item
     if (ctx) {

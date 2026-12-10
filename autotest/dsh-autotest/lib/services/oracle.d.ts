@@ -89,6 +89,18 @@ export interface QualityReport {
         name: string;
         reason: string;
     }>;
+    /** 最近一次执行为 passed 的用例数（门槛的数据来源是 executions，不是人手填的 cases.status） */
+    executedPassed: number;
+    /** 有执行记录（passed 或 failed）的用例数 */
+    executed: number;
+    /** 历史执行没带 oracles 事实（旧数据）：只能报"无法核验"，不硬判假通过 */
+    unverifiablePasses: Array<{
+        caseNo: string;
+        name: string;
+        reason: string;
+    }>;
+    /** 门槛适用性：no_cases / no_executions 时不能宣称"达标" */
+    applicability: 'ok' | 'no_cases' | 'no_executions';
     /** 两个硬门槛是否达标 */
     gates: {
         oracleCoverage: boolean;
@@ -96,7 +108,16 @@ export interface QualityReport {
         allPassed: boolean;
     };
 }
-/** 计算某库的质量指标并判定硬门槛（数据来自库里已落地的用例）。 */
+/**
+ * 计算某库的质量指标并判定硬门槛。
+ *
+ * 本轮修复的关键点：**假通过的数据源从「人手填的 cases.status」改成「executions 的真实结果」**。
+ * 以前 `rows.filter(r => r.status === '通过')` 读的是 cases 表的人工状态列——
+ * 执行链路从不写它，于是"跑 100 条挂 90 条"也能让门槛显示达标；
+ * 反假通过函数里的 oraclesChecked 又拿"声明条数"冒充已校验，`oraclesChecked===0` 分支永远不可达。
+ * 现在：取每条用例**最近一次执行**（executions.id 最大），用它落库时写入的 `actual_json.oracles`
+ * （declare/checked/falsePass）判定；旧数据没有该字段时进 `unverifiablePasses`，不误判为假通过。
+ */
 export declare function evaluateQuality(libraryId: number): Promise<QualityReport>;
 /** 把 oracle 写入用例（生成/优化阶段落库）。 */
 export declare function saveCaseOracles(caseId: number, oracles: Oracle[]): Promise<void>;

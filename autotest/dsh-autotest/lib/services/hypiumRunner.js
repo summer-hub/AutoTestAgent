@@ -96,6 +96,8 @@ export async function runHypiumModule(pythonCmd, projDir, moduleStem, timeoutMs)
     const reportsDir = path.join(projDir, 'reports');
     const knownReports = new Set(fs.existsSync(reportsDir) ? fs.readdirSync(reportsDir) : []);
     let stdout = '';
+    /** 进程被终止（超时 / 收到信号）——本次不可能产出可信报告，必须直接判失败 */
+    let processFailure = '';
     try {
         // pythonCmd 可能带参数（如 `py -3.10`），必须拆开传，不能整串当可执行文件
         const [head, ...pre] = pythonCmd.split(/\s+/).filter(Boolean);
@@ -105,14 +107,40 @@ export async function runHypiumModule(pythonCmd, projDir, moduleStem, timeoutMs)
     catch (e) {
         const err = e;
         stdout = (err.stdout || '') + (err.stderr || '') + `\n[process] ${err.message ?? ''}`;
+        if (err.killed === true) {
+            processFailure = `执行进程被终止（超时 ${Math.round(timeoutMs / 1000)}s 或收到 ${err.signal ?? 'SIGTERM'}）`;
+        }
     }
-    // 定位本次新生成的报告目录（只认本次新增，避免把上一次的结果当成本次 —— 这是最隐蔽的假通过）
-    let latest = '';
-    if (fs.existsSync(reportsDir)) {
-        const fresh = fs.readdirSync(reportsDir).filter((d) => !knownReports.has(d));
-        latest = (fresh.length > 0 ? fresh : fs.readdirSync(reportsDir)).sort().pop() ?? '';
+    // 只认本次新生成的报告目录（本轮修复）：
+    //   - 以前 fresh 为空会回退到「目录名排序最后一个」= 上一轮的报告，导致超时/被杀被解析成上一轮的 passed；
+    //   - 现在 fresh 为空一律 failed，不给任何"借用旧结果"的机会。
+    const fresh = fs.existsSync(reportsDir)
+        ? fs.readdirSync(reportsDir).filter((d) => {
+            if (knownReports.has(d))
+                return false;
+            try {
+                return fs.statSync(path.join(reportsDir, d)).isDirectory();
+            }
+            catch {
+                return false;
+            }
+        })
+        : [];
+    if (fresh.length === 0) {
+        return {
+            status: 'failed',
+            log: `本次未生成报告目录（${processFailure || '进程未产出报告'}）—— 不能拿历史报告冒充本次结果；输出尾部：${stdout.slice(-400)}`,
+            reportDir: '',
+        };
     }
-    const reportDir = path.join(reportsDir, latest);
+    const reportDir = path.join(reportsDir, fresh.sort().pop());
+    if (processFailure) {
+        return {
+            status: 'failed',
+            log: `${processFailure}：本次报告可能不完整，判失败；输出尾部：${stdout.slice(-400)}`,
+            reportDir,
+        };
+    }
     return parseHypiumReport(reportDir, moduleStem, stdout);
 }
 /** XML 实体的反向解码（报告里的 message 是转义过的，含 &#10; 换行与 &gt; 等）。 */
@@ -166,8 +194,26 @@ export function parseHypiumReport(reportDir, moduleStem, stdout) {
     const failures = Number(attrOf(xml, 'failures') || 0) + Number(attrOf(xml, 'errors') || 0);
     const tests = attrOf(xml, 'tests') || String(testcases.length || '?');
     const time = mine ? attrOf(mine, 'time') : attrOf(xml, 'time');
-    // 3) 模块名对不上：四方一致性破了（文件名 / 类名 / -l 任意一处不一致都会这样）
-    if (testcases.length > 0 && !mine) {
+    // 3) 一条 testcase 都没有 / tests=0：什么都没执行，不能算通过（本轮修复）
+    //    被 kill 的进程常留下只有 <testsuite tests="0" failures="0"> 的骨架 XML，
+    //    旧逻辑直接落到 passed，日志还写"通过（0 tests, 0s）"。
+    const testsNum = Number(attrOf(xml, 'tests'));
+    if (testcases.length === 0) {
+        return {
+            status: 'failed',
+            log: `报告里没有任何 <testcase> 条目（tests=${attrOf(xml, 'tests') || '?'}）—— 一条用例都没执行不能算通过；报告：${path.basename(resultXml)}`,
+            reportDir,
+        };
+    }
+    if (Number.isFinite(testsNum) && testsNum === 0) {
+        return {
+            status: 'failed',
+            log: `报告 tests=0（一条用例都没执行）—— 不能算通过；报告：${path.basename(resultXml)}`,
+            reportDir,
+        };
+    }
+    // 4) 模块名对不上：四方一致性破了（文件名 / 类名 / -l 任意一处不一致都会这样）
+    if (!mine) {
         const names = testcases.map((t) => attrOf(t, 'classname') || attrOf(t, 'name')).filter(Boolean);
         return {
             status: 'failed',

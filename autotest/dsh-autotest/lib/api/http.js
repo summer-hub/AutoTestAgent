@@ -32,7 +32,7 @@ import { autoScanDevices } from '../services/deviceScanner.js';
 import { guessBundleFor, hdcAvailable, listTargets } from '../services/hdc.js';
 import { spawn } from 'node:child_process';
 import { normalizeSubpath, pullRepo, repoDirFor, repoRootDir, splitRepoUrl, workspaceConfigured, workspaceDir, workspaceNotice } from '../services/gitRepo.js';
-import { hypiumProjectDir, writeCaseScript, ensureHypiumProject } from '../services/hypiumGen.js';
+import { hypiumProjectDir, ensureHypiumProject } from '../services/hypiumGen.js';
 import { listEvents } from '../services/events.js';
 import { readTaskEvents } from '../services/taskEvents.js';
 import { exportLibrariesSheet, resolveSheetPath, syncLibrariesFromSheet } from '../services/librarySheet.js';
@@ -1977,15 +1977,27 @@ function defineRoutes(llm) {
         };
     });
     // 单条用例生成并绑定 Python/Hypium 脚本（行内「转脚本」按钮）
+    //
+    // 本轮修复：这条路由以前直接调 `writeCaseScript`（只传 steps、不传 oracle、不过程序审批、
+    // 不写 case_script_bindings），等于给「脚本生成」开了一扇绕过全部约束的旁路：
+    //   - 脚本里没有用例判据，却把 cases.script_status 标成"已绑定"；
+    //   - 执行器只看文件存在与否，于是这种脚本会被真机执行并可能记 passed；
+    //   - 绑定状态机（fresh/stale/manual/broken）看不到这条用例。
+    // 现在统一走 `bindCaseScript`（唯一入口：带 oracle、过审批、写绑定与哈希、失败明确回报）。
     route('POST', '/cases/:id/script', async ({ params }) => {
         const id = Number(params.id);
         const db = getDb();
-        const c = await db.prepare(`SELECT c.case_no, c.name, c.steps, l.name AS library_name, l.package_name
-       FROM cases c JOIN libraries l ON l.id = c.library_id WHERE c.id = ?`).get(id);
+        const c = await db.prepare(`SELECT l.name AS library_name FROM cases c JOIN libraries l ON l.id = c.library_id WHERE c.id = ?`).get(id);
         if (!c)
             throw Object.assign(new Error('用例不存在'), { statusCode: 404 });
-        const file = writeCaseScript({ name: c.library_name, packageName: c.package_name || c.library_name }, { caseNo: c.case_no, name: c.name, steps: JSON.parse(c.steps || '[]') });
-        await db.prepare(`UPDATE cases SET script_status = '已绑定', updated_at = ? WHERE id = ?`).run(now(), id);
+        const r = await bindCaseScript(id, {});
+        if (!r.ok) {
+            throw Object.assign(new Error(r.reason ?? '脚本生成失败'), {
+                statusCode: 400, unmappedStep: r.unmappedStep ?? null,
+            });
+        }
+        invalidateCaseCaches();
+        const file = String(r.binding?.script_path ?? '');
         return { ok: true, file: path.basename(file), dir: hypiumProjectDir(c.library_name) };
     });
     route('PUT', '/cases/:id', async ({ params, body }) => {

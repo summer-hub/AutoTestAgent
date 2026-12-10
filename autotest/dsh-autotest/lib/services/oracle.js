@@ -175,11 +175,24 @@ export function detectFalsePass(oracles, exec) {
     }
     return { falsePass: false, severity: 'none', reason: '通过且有可核对的断言依据' };
 }
-/** 计算某库的质量指标并判定硬门槛（数据来自库里已落地的用例）。 */
+/**
+ * 计算某库的质量指标并判定硬门槛。
+ *
+ * 本轮修复的关键点：**假通过的数据源从「人手填的 cases.status」改成「executions 的真实结果」**。
+ * 以前 `rows.filter(r => r.status === '通过')` 读的是 cases 表的人工状态列——
+ * 执行链路从不写它，于是"跑 100 条挂 90 条"也能让门槛显示达标；
+ * 反假通过函数里的 oraclesChecked 又拿"声明条数"冒充已校验，`oraclesChecked===0` 分支永远不可达。
+ * 现在：取每条用例**最近一次执行**（executions.id 最大），用它落库时写入的 `actual_json.oracles`
+ * （declare/checked/falsePass）判定；旧数据没有该字段时进 `unverifiablePasses`，不误判为假通过。
+ */
 export async function evaluateQuality(libraryId) {
     const db = getDb();
-    const rows = await db.prepare(`SELECT id, case_no, name, steps, oracle_json, status FROM cases WHERE library_id = ? ORDER BY id`)
-        .all(libraryId);
+    const rows = await db.prepare(`SELECT c.case_no, c.name, c.steps, c.oracle_json,
+            e.status AS last_status, e.actual_json AS last_actual
+       FROM cases c
+       LEFT JOIN executions e ON e.id = (SELECT MAX(x.id) FROM executions x WHERE x.case_id = c.id)
+      WHERE c.library_id = ?
+      ORDER BY c.id`).all(libraryId);
     const missingOracleCases = [];
     let withOracle = 0;
     for (const r of rows) {
@@ -196,10 +209,11 @@ export async function evaluateQuality(libraryId) {
         else
             missingOracleCases.push({ caseNo: r.case_no, name: r.name, reason: problems.map((p) => p.reason).join('；').slice(0, 200) });
     }
-    // 假通过：库里状态为"通过"的用例，逐一核对是否有可核验断言
-    const passed = rows.filter((r) => r.status === '通过');
+    // 假通过：只看"最近一次执行为 passed"的用例，并只认执行时落库的 oracles 事实
+    const passedRows = rows.filter((r) => r.last_status === 'passed');
     const falsePassCases = [];
-    for (const r of passed) {
+    const unverifiablePasses = [];
+    for (const r of passedRows) {
         let oracles = [];
         try {
             oracles = JSON.parse(r.oracle_json || '[]');
@@ -214,19 +228,38 @@ export async function evaluateQuality(libraryId) {
         catch {
             steps = [];
         }
-        const v = detectFalsePass(oracles, { passed: true, steps, oraclesChecked: Array.isArray(oracles) ? oracles.length : 0 });
-        if (v.falsePass)
-            falsePassCases.push({ caseNo: r.case_no, name: r.name, reason: v.reason });
+        let facts;
+        try {
+            facts = JSON.parse(r.last_actual || '{}').oracles;
+        }
+        catch {
+            facts = undefined;
+        }
+        if (!facts) {
+            unverifiablePasses.push({ caseNo: r.case_no, name: r.name, reason: '该次执行早于反假通过改造，没有记录断言校验数；重跑一次即可纳入核验' });
+            continue;
+        }
+        const v = detectFalsePass(oracles, { passed: true, steps, oraclesChecked: Number(facts.checked ?? 0) });
+        if (v.falsePass || facts.falsePass === true) {
+            falsePassCases.push({ caseNo: r.case_no, name: r.name, reason: v.falsePass ? v.reason : '执行时已被判为假通过（actual_json.oracles.falsePass=true）' });
+        }
     }
     const total = rows.length;
+    const executed = rows.filter((r) => r.last_status === 'passed' || r.last_status === 'failed').length;
     const oracleCoverage = total === 0 ? 0 : Math.round((withOracle / total) * 1000) / 10;
+    const applicability = total === 0 ? 'no_cases' : executed === 0 ? 'no_executions' : 'ok';
     const gates = {
         oracleCoverage: total === 0 ? true : oracleCoverage >= 100,
         falsePass: falsePassCases.length === 0,
         allPassed: false,
     };
-    gates.allPassed = gates.oracleCoverage && gates.falsePass;
-    return { libraryId, total, withOracle, oracleCoverage, falsePass: falsePassCases.length, falsePassCases, missingOracleCases, gates };
+    // 没有用例 / 没有执行记录时不能宣称"全部达标"：门槛是"有数据且达标"，不是"没数据所以达标"
+    gates.allPassed = applicability === 'ok' && gates.oracleCoverage && gates.falsePass;
+    return {
+        libraryId, total, withOracle, oracleCoverage,
+        falsePass: falsePassCases.length, falsePassCases, missingOracleCases,
+        executed, executedPassed: passedRows.length, unverifiablePasses, applicability, gates,
+    };
 }
 /** 把 oracle 写入用例（生成/优化阶段落库）。 */
 export async function saveCaseOracles(caseId, oracles) {

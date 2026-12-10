@@ -110,6 +110,16 @@ export declare function generateCaseScript(lib: HypiumLib, c: HypiumCaseInput): 
  */
 export declare function scriptHasAssertion(script: string): boolean;
 /**
+ * 统计脚本里的断言条数（执行侧「oraclesChecked」的真实来源）。
+ *
+ * 为什么需要：`detectFalsePass` 的判定依赖"执行期间实际校验了几条判据"，
+ * 而执行器过去拿"用例声明的 oracle 条数"冒充（`oraclesChecked: oracles.length`），
+ * 于是"脚本没有任何断言却通过"永远检测不出来。这里用生成器自己的断言句式数数：
+ * 生成的断言必然是 `assert_xxx(...)` / 原生 `assert ...` / `driver.assertXxx(...)`。
+ * 读不到文件按 0 条算（宁可判弱/假通过，也不放过）。
+ */
+export declare function countScriptAssertions(filePath: string): number;
+/**
  * 写入（或覆盖）用例绑定脚本**与配对的 xdevice 驱动配置**，返回脚本路径。
  * 未映射步骤与空脚本都会抛错（不落盘）。
  *
