@@ -2118,7 +2118,10 @@ function defineRoutes(llm: LlmCall): void {
         VALUES (?, 1, ?, '初始创建', 'AI 用例生成 Agent', 'ai', ?)`).run(caseId, JSON.stringify({
         id: caseId, libraryId: b.libraryId, caseNo: b.caseNo, name: b.name, source: b.source ?? '新需求引入',
         precondition: b.precondition ?? '', steps, expected: b.expected ?? '', status: b.status ?? '未执行',
-        scriptStatus: '未绑定', dtsUrl: b.dtsUrl ?? '', currentVersion: 1, createdAt: t, updatedAt: t,
+        scriptStatus: '未绑定', dtsUrl: b.dtsUrl ?? '',
+        // 批次 3：判据/补丁/现象进初始快照（判据随版本走，回滚和追溯才有依据）
+        oracles: b.oracles ?? [], demoPatch: b.demoPatch ?? [], symptom: b.symptom ?? '',
+        currentVersion: 1, createdAt: t, updatedAt: t,
       }), t);
       return caseId;
     });
@@ -2229,6 +2232,22 @@ function defineRoutes(llm: LlmCall): void {
     const row = await getCaseOr404(db, id);
     const t = now();
     const nextVersion = row.current_version + 1;
+    // 批次 3：判据（oracle）必须跟版本走 —— 以前快照只存 steps/expected，
+    // 判据改了却不升版、不写快照，回滚后「steps 回到 V3、oracle 还是 V5」，
+    // 而且执行记录无法回答「这条通过是基于哪条判据」。这里把 oracle/demoPatch/symptom 一并快照。
+    const oraclesInput = (b as { oracles?: unknown }).oracles;
+    if (oraclesInput !== undefined && !Array.isArray(oraclesInput)) {
+      throw Object.assign(new Error('oracles 必须是数组（每条判据一个对象）'), { statusCode: 400 });
+    }
+    const nextOraclesJson = oraclesInput !== undefined
+      ? JSON.stringify(oraclesInput)
+      : String(row.oracle_json ?? '[]');
+    const nextDemoPatchJson = (b as { demoPatch?: unknown }).demoPatch !== undefined
+      ? JSON.stringify((b as { demoPatch?: unknown }).demoPatch)
+      : String(row.demo_patch_json ?? '[]');
+    const nextSymptom = (b as { symptom?: string }).symptom !== undefined
+      ? String((b as { symptom?: string }).symptom)
+      : String(row.symptom ?? '');
     const updated = await db.transaction(async () => {
       const snapshot = {
         id, libraryId: row.library_id, caseNo: row.case_no,
@@ -2241,11 +2260,18 @@ function defineRoutes(llm: LlmCall): void {
         status: (b.status as string) ?? row.status,
         scriptStatus: (b.scriptStatus as string) ?? row.script_status,
         dtsUrl: (b.dtsUrl as string) ?? row.dts_url,
+        // 判据与补丁草案进快照（回滚/追溯用；老快照没有这两个字段时按 null 处理）
+        oracles: oraclesInput !== undefined ? oraclesInput : parseJsonStored(row.oracle_json, []),
+        demoPatch: (b as { demoPatch?: unknown }).demoPatch !== undefined
+          ? (b as { demoPatch?: unknown }).demoPatch
+          : parseJsonStored(row.demo_patch_json, []),
+        symptom: nextSymptom,
         currentVersion: nextVersion, createdAt: row.created_at, updatedAt: t,
       };
-      await db.prepare(`UPDATE cases SET name=?, source=?, precondition=?, steps=?, expected=?, status=?, script_status=?, dts_url=?, current_version=?, updated_at=? WHERE id=?`).run(
+      await db.prepare(`UPDATE cases SET name=?, source=?, precondition=?, steps=?, expected=?, status=?, script_status=?, dts_url=?, oracle_json=?, demo_patch_json=?, symptom=?, current_version=?, updated_at=? WHERE id=?`).run(
         snapshot.name, snapshot.source, snapshot.precondition, JSON.stringify(snapshot.steps),
-        snapshot.expected, snapshot.status, snapshot.scriptStatus, snapshot.dtsUrl, nextVersion, t, id,
+        snapshot.expected, snapshot.status, snapshot.scriptStatus, snapshot.dtsUrl,
+        nextOraclesJson, nextDemoPatchJson, nextSymptom, nextVersion, t, id,
       );
       await db.prepare(`INSERT INTO case_versions (case_id, version, snapshot, change_note, author, author_type, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)`).run(
@@ -2285,9 +2311,14 @@ function defineRoutes(llm: LlmCall): void {
     const snap = JSON.parse(vrow.snapshot as string) as Record<string, unknown>;
     const t = now();
     const nextVersion = row.current_version + 1;
+    // 批次 3：判据一起回滚（老快照没有 oracles 字段时保留当前值，避免把判据清空）
+    const restoredOracles = snap.oracles !== undefined ? JSON.stringify(snap.oracles) : String(row.oracle_json ?? '[]');
+    const restoredDemoPatch = snap.demoPatch !== undefined ? JSON.stringify(snap.demoPatch) : String(row.demo_patch_json ?? '[]');
+    const restoredSymptom = snap.symptom !== undefined ? String(snap.symptom) : String(row.symptom ?? '');
     await db.transaction(async () => {
-      await db.prepare(`UPDATE cases SET name=?, source=?, precondition=?, steps=?, expected=?, status=?, script_status=?, current_version=?, updated_at=? WHERE id=?`).run(
-        snap.name, snap.source, snap.precondition, JSON.stringify(snap.steps), snap.expected, snap.status, snap.scriptStatus, nextVersion, t, id,
+      await db.prepare(`UPDATE cases SET name=?, source=?, precondition=?, steps=?, expected=?, status=?, script_status=?, oracle_json=?, demo_patch_json=?, symptom=?, current_version=?, updated_at=? WHERE id=?`).run(
+        snap.name, snap.source, snap.precondition, JSON.stringify(snap.steps), snap.expected, snap.status, snap.scriptStatus,
+        restoredOracles, restoredDemoPatch, restoredSymptom, nextVersion, t, id,
       );
       await db.prepare(`INSERT INTO case_versions (case_id, version, snapshot, change_note, author, author_type, created_at)
         VALUES (?, ?, ?, ?, ?, 'human', ?)`).run(
@@ -3671,6 +3702,12 @@ async function libraryImpact(libraryId: number): Promise<{
 }
 
 /** 入参 steps 归一化：只接受字符串数组；字段缺省返回 undefined（调用方回退到库中原值）。 */
+/** 解析库里的 JSON 列（oracle_json / demo_patch_json）：坏数据回退默认值，不抛。 */
+function parseJsonStored<T>(raw: unknown, fallback: T): T {
+  if (raw === null || raw === undefined || raw === '') return fallback;
+  if (typeof raw !== 'string') return raw as T;
+  try { return JSON.parse(raw) as T; } catch { return fallback; }
+}
 function normalizeStepsInput(raw: unknown): string[] | undefined {
   if (raw === undefined) return undefined;
   if (!Array.isArray(raw)) {

@@ -766,7 +766,12 @@ CREATE TABLE IF NOT EXISTS requirements (
   updated_at TEXT NOT NULL,
   UNIQUE (requirement_no)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uk_requirements_ext ON requirements(source, external_id);
+-- 需求唯一键（批次 3）：external_id 为空串时不应互相冲突。
+-- 旧约束 UNIQUE(source, external_id) 让「第二条未填 external_id 的手工需求」必然撞键 500。
+-- SQLite 用部分索引：只有非空 external_id 参与唯一（空值可重复）。
+-- 先 DROP 再建：老库上存在旧的整列唯一索引，每次启动重建一次（幂等、开销可忽略）。
+DROP INDEX IF EXISTS uk_requirements_ext;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_requirements_ext ON requirements(source, external_id) WHERE external_id <> '';
 CREATE INDEX IF NOT EXISTS idx_requirements_lib ON requirements(primary_library_id);
 CREATE INDEX IF NOT EXISTS idx_requirements_status ON requirements(status);
 

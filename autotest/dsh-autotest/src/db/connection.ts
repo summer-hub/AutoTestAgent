@@ -531,6 +531,33 @@ export async function ensureReady(): Promise<void> {
             await query(ddl[`${table}:${col}`], []);
           }
         } catch { /* 已存在则跳过 */ }
+
+  // 需求唯一键修正（批次 3）：只有「非空 external_id」参与唯一。
+  // 老库上还是 UNIQUE(source, external_id)，不迁移的话第二条未填 external_id 的手工需求必然撞键 500。
+  try {
+    if (dbMode() === 'sqlite') {
+      await query('DROP INDEX IF EXISTS uk_requirements_ext', []);
+      await query(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uk_requirements_ext ON requirements(source, external_id) WHERE external_id <> ''",
+        [],
+      );
+    } else {
+      // MySQL：普通列索引的 EXPRESSION 为空；函数索引才有表达式 —— 只在遇到旧索引时重建
+      const idxRows = await query(
+        `SELECT EXPRESSION AS e FROM information_schema.statistics
+          WHERE table_schema = DATABASE() AND table_name = 'requirements' AND index_name = 'uk_requirements_ext'
+          LIMIT 1`,
+        [],
+      ) as Array<{ e: string | null }>;
+      if (idxRows.length > 0 && (idxRows[0].e ?? null) === null) {
+        await query('ALTER TABLE requirements DROP INDEX uk_requirements_ext', []);
+        await query(
+          "CREATE UNIQUE INDEX uk_requirements_ext ON requirements(source, (IF(external_id = '', NULL, external_id)))",
+          [],
+        );
+      }
+    }
+  } catch { /* 幂等：索引已是新形态 / 表尚未建好时忽略 */ }
       }
         const { loadSettings } = await import('../services/settings.js');
         await loadSettings();

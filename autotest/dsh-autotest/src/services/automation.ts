@@ -15,6 +15,7 @@
 // 纯函数为主：分流与队列条目的构造不读 DB，IO 层只负责取数与落库。
 import { getDb, now } from '../db/connection.js';
 import { sediteFromQueue } from './knowledge.js';
+import { hasVerifiableOracle, saveCaseOracles, type Oracle } from './oracle.js';
 
 export type BlockerStage =
   | 'demo_patch'      // 补丁待批准/未应用
@@ -26,6 +27,7 @@ export type BlockerStage =
   | 'device_blocked'  // 没有可用设备
   | 'long_running'    // 预计单次执行超过时长阈值（设计提到阈值，未单列类别，这里补上以便可执行）
   | 'untestable'      // 可测性判定为 D
+  | 'untestable_unjudged' // 还没做可测性判定（未判定 ≠ 可自动化）
   // R3 新增三类环境/资源阻塞：链头（克隆→依赖→构建→装包→资源）出问题时进这里，
   // 而不是笼统算成 external_dep——归错类会让知识库召回错经验、人也不知道该修什么。
   | 'env_blocked'        // 环境准备失败（依赖装不上/构建失败/包装不上）
@@ -35,6 +37,7 @@ export type BlockerStage =
 export const BLOCKER_LABEL: Record<BlockerStage, string> = {
   demo_patch: '补丁待批准',
   oracle_missing: '缺可校验断言',
+  untestable_unjudged: '未做可测性判定',
   external_dep: '外部依赖',
   animation: '动画需人工判定',
   video: '音视频需人工判定',
@@ -59,7 +62,8 @@ export interface TriageInput {
   steps: string[];
   expected: string;
   /** 历史执行结果（最近若干次），用于 flaky 判定 */
-  recentResults: Array<'通过' | '失败'>;
+  /** 历史执行结果：executions.status 的真实枚举是 passed/failed（'通过/失败' 是旧数据的兼容写法） */
+  recentResults: Array<'passed' | 'failed'>;
   /** 是否有在线设备 */
   deviceOnline: boolean;
 }
@@ -127,8 +131,11 @@ export function classifyAutomation(input: TriageInput, opts: { maxDurationSec?: 
   const text = [input.name, input.expected, ...input.steps].join('\n');
   const estimatedSeconds = estimateDuration(input.steps);
 
-  // ① 可测性：D 类直接进人工；B/C 类必须先有已批准的补丁
-  if (input.testability === 'D') {
+  // ① 可测性：D 类直接进人工；B/C 类必须先有已批准的补丁；**没判定过**不能当"可自动化"
+  if (!input.testability) {
+    blockers.push('untestable_unjudged');
+    reasons.push('还没做可测性判定：未判定 ≠ 可自动化，请先跑「可测性判定」（P5）再分流');
+  } else if (input.testability === 'D') {
     blockers.push('untestable');
     reasons.push('可测性判定为 D（无法测）：需要外部依赖或人工判定');
   } else if (input.testability === 'B' || input.testability === 'C') {
@@ -140,10 +147,11 @@ export function classifyAutomation(input: TriageInput, opts: { maxDurationSec?: 
     }
   }
 
-  // ② oracle：必须全部可机器校验（不做类型细节校验，由 P6 的 validateOracles 负责，这里只看有没有）
-  if (oracles.length === 0) {
+  // ② oracle：不能只看"有没有条数"，要过 validateOracles 才算可机器校验
+  //    （旧实现只看 length，于是 {"type":"text_value","value":"成功"} 这种恒真/含糊判据也算"有断言"）
+  if (!hasVerifiableOracle(oracles)) {
     blockers.push('oracle_missing');
-    reasons.push('没有可机器校验的 oracle：脚本即使通过也判定不了任何事');
+    reasons.push('没有可机器校验的 oracle（或判据本身不可核验/恒真）：脚本即使通过也判定不了任何事');
   }
 
   // ③ 外部依赖 / 媒体人工判定（有 screenshot_diff 时可以替代动画/视频的人工判定）
@@ -156,7 +164,7 @@ export function classifyAutomation(input: TriageInput, opts: { maxDurationSec?: 
 
   // ④ flaky：最近若干次里既有通过又有失败
   const recent = input.recentResults.slice(-flakyWindow);
-  if (recent.length >= 2 && recent.includes('通过') && recent.includes('失败')) {
+  if (recent.length >= 2 && recent.includes('passed') && recent.includes('failed')) {
     blockers.push('flaky');
     reasons.push(`最近 ${recent.length} 次执行结果不一致（${recent.join('/')}）`);
   }
@@ -241,10 +249,13 @@ export async function runTriage(libraryId: number, opts: { maxDurationSec?: numb
   const deviceOnline = (device?.n ?? 0) > 0;
   const history = await db.prepare(`SELECT case_id, status FROM executions WHERE library_id = ? ORDER BY id DESC LIMIT 500`)
     .all<{ case_id: number; status: string }>(libraryId);
-  const byCase = new Map<number, Array<'通过' | '失败'>>();
+  const byCase = new Map<number, Array<'passed' | 'failed'>>();
   for (const h of history) {
     const arr = byCase.get(h.case_id) ?? [];
-    if (arr.length < 5 && (h.status === '通过' || h.status === '失败')) arr.push(h.status);
+    // 兼容历史：库里旧数据可能写成中文，统一归一后再参与 flaky 判定
+    const norm = h.status === 'passed' || h.status === '通过' ? 'passed'
+      : h.status === 'failed' || h.status === '失败' ? 'failed' : null;
+    if (arr.length < 5 && norm) arr.push(norm);
     byCase.set(h.case_id, arr);
   }
   const { patchDirFor, revertCopy } = await import('./testability.js');
@@ -373,10 +384,13 @@ export async function resolveQueueItem(itemId: number, resolution: string, resol
         const { validateOracles } = await import('./oracle.js');
         const problems = validateOracles(parsed);
         if (problems.length === 0) {
-          await db.prepare('UPDATE cases SET oracle_json = ?, updated_at = ? WHERE id = ?')
-            .run(JSON.stringify(parsed), t, Number(row.case_id));
+          // 批次 3：判据变更必须升版 + 写快照 + 标记脚本可能过期（走 saveCaseOracles）
+          await saveCaseOracles(Number(row.case_id), parsed as Oracle[], {
+            author: String(row.resolved_by ?? '人工队列'),
+            changeNote: '人工队列回填判据（版本递增，脚本标记过期）',
+          });
           appliedOracle = true;
-          message = '已把结论里的判据写入该用例的 oracle';
+          message = '已把结论里的判据写入该用例的 oracle（版本 +1）';
         } else {
           message = `结论里的判据不达标，未写入：${problems.map((p) => p.reason).join('；').slice(0, 200)}`;
         }

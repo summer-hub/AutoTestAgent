@@ -119,5 +119,17 @@ export interface QualityReport {
  * （declare/checked/falsePass）判定；旧数据没有该字段时进 `unverifiablePasses`，不误判为假通过。
  */
 export declare function evaluateQuality(libraryId: number): Promise<QualityReport>;
-/** 把 oracle 写入用例（生成/优化阶段落库）。 */
-export declare function saveCaseOracles(caseId: number, oracles: Oracle[]): Promise<void>;
+/**
+ * 把 oracle 写入用例（生成/优化/人工回填阶段落库）。
+ *
+ * 批次 3：判据变更**必须升版并写快照**。旧实现只 UPDATE 一列，
+ * 于是出现「steps 还是 V3 的、oracle 已经是新回填的」这种错位版本，
+ * 回滚也不会回滚判据；执行记录里的 case_snapshot 更没有「当时校验什么」。
+ * 同时把绑定标记为可能过期（判据变了，脚本里的断言可能对不上）。
+ *
+ * @returns 新版本号
+ */
+export declare function saveCaseOracles(caseId: number, oracles: Oracle[], opts?: {
+    author?: string;
+    changeNote?: string;
+}): Promise<number>;

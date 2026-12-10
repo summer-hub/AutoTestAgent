@@ -322,8 +322,50 @@ export async function evaluateQuality(libraryId: number): Promise<QualityReport>
   };
 }
 
-/** 把 oracle 写入用例（生成/优化阶段落库）。 */
-export async function saveCaseOracles(caseId: number, oracles: Oracle[]): Promise<void> {
-  await getDb().prepare('UPDATE cases SET oracle_json = ?, updated_at = ? WHERE id = ?')
-    .run(JSON.stringify(oracles), now(), caseId);
+/**
+ * 把 oracle 写入用例（生成/优化/人工回填阶段落库）。
+ *
+ * 批次 3：判据变更**必须升版并写快照**。旧实现只 UPDATE 一列，
+ * 于是出现「steps 还是 V3 的、oracle 已经是新回填的」这种错位版本，
+ * 回滚也不会回滚判据；执行记录里的 case_snapshot 更没有「当时校验什么」。
+ * 同时把绑定标记为可能过期（判据变了，脚本里的断言可能对不上）。
+ *
+ * @returns 新版本号
+ */
+export async function saveCaseOracles(
+  caseId: number,
+  oracles: Oracle[],
+  opts: { author?: string; changeNote?: string } = {},
+): Promise<number> {
+  const db = getDb();
+  const row = await db.prepare('SELECT * FROM cases WHERE id = ?').get<Record<string, unknown>>(caseId);
+  if (!row) throw Object.assign(new Error('用例不存在'), { statusCode: 404 });
+  const t = now();
+  const nextVersion = Number(row.current_version ?? 1) + 1;
+  const parseCol = <T>(v: unknown, fb: T): T => {
+    if (typeof v !== 'string' || v === '') return fb;
+    try { return JSON.parse(v) as T; } catch { return fb; }
+  };
+  const snapshot = {
+    id: row.id, libraryId: row.library_id, caseNo: row.case_no, name: row.name, source: row.source,
+    precondition: row.precondition, steps: parseCol<unknown[]>(row.steps, []), expected: row.expected,
+    status: row.status, scriptStatus: row.script_status, dtsUrl: row.dts_url,
+    oracles, demoPatch: parseCol<unknown>(row.demo_patch_json, []), symptom: row.symptom ?? '',
+    currentVersion: nextVersion, createdAt: row.created_at, updatedAt: t,
+  };
+  await db.transaction(async () => {
+    await db.prepare('UPDATE cases SET oracle_json = ?, current_version = ?, updated_at = ? WHERE id = ?')
+      .run(JSON.stringify(oracles), nextVersion, t, caseId);
+    await db.prepare(`INSERT INTO case_versions (case_id, version, snapshot, change_note, author, author_type, created_at)
+      VALUES (?, ?, ?, ?, ?, 'human', ?)`).run(
+      caseId, nextVersion, JSON.stringify(snapshot),
+      opts.changeNote ?? '判据变更（oracle 写入，版本递增）', opts.author ?? '人工队列', t,
+    );
+  });
+  try {
+    // 动态 import：避免 oracle ↔ scriptBinding 的静态循环依赖
+    const { markBindingStaleOnCaseBump } = await import('./scriptBinding.js');
+    await markBindingStaleOnCaseBump(caseId, nextVersion);
+  } catch { /* 绑定不存在/表未建时不影响判据落库 */ }
+  return nextVersion;
 }

@@ -797,7 +797,8 @@ CREATE TABLE IF NOT EXISTS requirements (
   created_at VARCHAR(32) NOT NULL,
   updated_at VARCHAR(32) NOT NULL,
   UNIQUE KEY uk_requirements_no (requirement_no),
-  UNIQUE KEY uk_requirements_ext (source, external_id)
+  -- 需求唯一键（批次 3）：空 external_id 不参与唯一（函数索引，MySQL 8.0.13+）
+  UNIQUE KEY uk_requirements_ext (source, (IF(external_id = '', NULL, external_id)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE INDEX idx_requirements_lib ON requirements(primary_library_id);
 CREATE INDEX idx_requirements_status ON requirements(status);

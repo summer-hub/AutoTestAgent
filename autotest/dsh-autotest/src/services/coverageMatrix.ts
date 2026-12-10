@@ -312,8 +312,10 @@ export function summarizeMatrix(rows: MatrixRow[], extra: { unlinkedCases?: numb
   totalCases: number;
 } {
   const total = rows.length;
+  // 分母排除 blocked（真机测不了的别拉低指标），分子也必须排除 ——
+  // 否则"blocked 符号有用例"会同时被从分母剔除又算进分子，覆盖率能超过 100%。
   const testable = rows.filter((r) => r.status !== 'blocked').length;
-  const withCase = rows.filter((r) => r.evidence.caseNos.length > 0).length;
+  const withCase = rows.filter((r) => r.status !== 'blocked' && r.evidence.caseNos.length > 0).length;
   const applicable = rows.reduce((n, r) => n + Object.values(r.scenarioFit).filter(Boolean).length, 0);
   const coveredDims = rows.reduce((n, r) => n + Object.entries(r.scenarioFit)
     .filter(([k, v]) => v && r.evidence.caseNos.length > 0 && (k === 'happy' || r.evidence.negativeCaseNos.length > 0)).length, 0);

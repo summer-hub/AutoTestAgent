@@ -95,6 +95,27 @@ const archivedRow = await db.prepare(`SELECT id FROM executions_archive WHERE ${
 check(Boolean(archivedRow), '归档记录已落入 executions_archive');
 check(!(await db.prepare(`SELECT id FROM executions WHERE ${probeCol} = ?`).get(marker)), '归档后主表已清理该记录');
 
+// ---------- 3.5 需求唯一键：空 external_id 不参与唯一 ----------
+console.log('\n— 需求唯一键 —');
+{
+  const t = now();
+  const mk = async (no, ext) => {
+    try {
+      await db.prepare(`INSERT INTO requirements (requirement_no, external_id, source, title, acceptance_md, created_at, updated_at)
+        VALUES (?, ?, 'manual', ?, '', ?, ?)`).run(no, ext, `需求 ${no}`, t, t);
+      return '';
+    } catch (e) { return String(e?.message ?? e); }
+  };
+  const e1 = await mk('REQ-EMPTY-1', '');
+  const e2 = await mk('REQ-EMPTY-2', '');
+  check(e1 === '' && e2 === '', '★ 两条都未填 external_id 的手工需求都能创建（旧唯一键会撞 500）',
+    `1=${e1.slice(0, 40)} 2=${e2.slice(0, 40)}`);
+  const e3 = await mk('REQ-DUP-1', 'EXT-DUP');
+  const e4 = await mk('REQ-DUP-2', 'EXT-DUP');
+  check(e3 === '' && e4 !== '', '★ 非空 external_id 仍然唯一（第二条同源同 ID 被拒）', `dup=${e4.slice(0, 60)}`);
+  await db.prepare("DELETE FROM requirements WHERE requirement_no LIKE 'REQ-EMPTY-%' OR requirement_no LIKE 'REQ-DUP-%'").run();
+}
+
 // ---------- 4. 种子配置键 ----------
 console.log('\n— 种子配置 —');
 const ws = await db.prepare(`SELECT value FROM settings WHERE key = 'app.workspace'`).get();

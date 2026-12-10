@@ -1,4 +1,4 @@
-export type BlockerStage = 'demo_patch' | 'oracle_missing' | 'external_dep' | 'animation' | 'video' | 'flaky' | 'device_blocked' | 'long_running' | 'untestable' | 'env_blocked' | 'resource_missing' | 'toolchain_missing';
+export type BlockerStage = 'demo_patch' | 'oracle_missing' | 'external_dep' | 'animation' | 'video' | 'flaky' | 'device_blocked' | 'long_running' | 'untestable' | 'untestable_unjudged' | 'env_blocked' | 'resource_missing' | 'toolchain_missing';
 export declare const BLOCKER_LABEL: Record<BlockerStage, string>;
 export interface TriageInput {
     caseId: number;
@@ -12,7 +12,8 @@ export interface TriageInput {
     steps: string[];
     expected: string;
     /** 历史执行结果（最近若干次），用于 flaky 判定 */
-    recentResults: Array<'通过' | '失败'>;
+    /** 历史执行结果：executions.status 的真实枚举是 passed/failed（'通过/失败' 是旧数据的兼容写法） */
+    recentResults: Array<'passed' | 'failed'>;
     /** 是否有在线设备 */
     deviceOnline: boolean;
 }
