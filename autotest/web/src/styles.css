@@ -885,7 +885,7 @@ tr:last-child td { border-bottom: none; }
 .tk-panel-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--tk-hairline); }
 .tk-panel-head .label { font-family: var(--mono); font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--tk-ink-3); }
 .tk-panel-head .t { font-size: 12.5px; font-weight: 600; letter-spacing: -.01em; }
-.tk-panel-head .aside { margin-left: auto; font-family: var(--mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--tk-ink-3); }
+.tk-panel-head .aside { margin-left: auto; font-family: var(--mono); font-size: 9.5px; letter-spacing: .1em; color: var(--tk-ink-3); white-space: nowrap; }
 .tk-panel-body { padding: 14px; }
 
 .tk-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

@@ -178,30 +178,23 @@ export default function RequirementsView({ fixedLibraryId }: { fixedLibraryId?: 
 
   return (
     <>
-      {' '}
-      <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>
-        {' '}
+      <div className="tk-note" style={{ marginTop: 0, marginBottom: 12 }}>
         需求 = 外部系统的引用（external_id + url + 验收点），不复制全文。 列表统计（用例/PR/最近失败/基线）现算 —— 需求
         → 用例 → 执行 → 基线的追溯链路从这里查。
-      </div>{' '}
+      </div>
       {error && <div className="error">{error}</div>}
       {msg && (
         <div className="ok" style={{ marginBottom: 10 }}>
           ✓ {msg}
         </div>
       )}
-      {/* 过滤 + 新建 */}
-      <div
-        className="card"
-        style={{
-          padding: '12px 16px',
-          marginBottom: 12,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          flexWrap: 'wrap',
-        }}
-      >
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">01 / Requirements</span>
+          <span className="t">需求追溯</span>
+          <span className="aside">{items.length} 条</span>
+        </div>
+        <div className="tk-toolbar" style={{ padding: '10px 14px', borderBottom: '1px solid var(--tk-hairline)' }}>
         {' '}
         {!fixedLibraryId && (
           <select
@@ -305,6 +298,7 @@ export default function RequirementsView({ fixedLibraryId }: { fixedLibraryId?: 
           </tbody>{' '}
         </table>
       )}
+      </section>
       {/* 新建抽屉 */}
       {createOpen && (
         <div

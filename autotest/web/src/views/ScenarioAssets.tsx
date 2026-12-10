@@ -277,13 +277,11 @@ export default function ScenarioAssetsView() {
 
   return (
     <>
-      {' '}
-      <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>
-        {' '}
+      <div className="tk-note" style={{ marginTop: 0, marginBottom: 12 }}>
         场景资产 = 测试场景需要的"页面/入口/配置指导/OneBox 链接"（设计 §8）。
         与「测试资源」的区别：资源是输入数据，这里是<b>场景本身</b>——有版本、有
         sha256、可关联用例、运行时按版本快照回查。
-      </div>{' '}
+      </div>
       {error && (
         <div className="error" style={{ whiteSpace: 'pre-wrap' }}>
           {error}
@@ -294,18 +292,13 @@ export default function ScenarioAssetsView() {
           ✓ {msg}
         </div>
       )}
-      {/* 过滤 + 新建 */}
-      <div
-        className="card"
-        style={{
-          padding: '12px 16px',
-          marginBottom: 12,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          flexWrap: 'wrap',
-        }}
-      >
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">01 / Scenario Assets</span>
+          <span className="t">场景资产</span>
+          <span className="aside">{items.length} 条</span>
+        </div>
+        <div className="tk-toolbar" style={{ padding: '10px 14px', borderBottom: '1px solid var(--tk-hairline)' }}>
         {' '}
         <select
           className="select"
@@ -429,6 +422,7 @@ export default function ScenarioAssetsView() {
           </tbody>{' '}
         </table>
       )}
+      </section>
       {/* 新建抽屉 */}
       {createOpen && (
         <div

@@ -247,36 +247,33 @@ export default function ScriptsPage({ fixedLibraryId }: { fixedLibraryId?: numbe
 
   return (
     <>
-      {' '}
-      <div className="page-title">自动化脚本</div>{' '}
-      <div className="page-desc">
-        Python/Hypium 自动化脚本（对齐 HypiumProjectTemplate）· 可单脚本真机执行 · 新建 / 编辑 / 删除
-      </div>{' '}
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">自动化脚本</h1>
+          <div className="page-desc">
+            Python/Hypium 自动化脚本（对齐 HypiumProjectTemplate）· 可单脚本真机执行 · 新建 / 编辑 / 删除
+          </div>
+        </div>
+      </div>
       {error && <div className="error">{error}</div>}
       <div className="grid" style={{ gridTemplateColumns: '230px 1fr' }}>
         {' '}
-        <div className="card" style={{ padding: 12 }}>
-          {' '}
-          <div className="card-h" style={{ marginBottom: 8 }}>
-            {' '}
-            <span className="t">三方库列表</span>{' '}
-            <span className="sub">{libs.filter((l) => l.exists).length} 个有脚本</span>{' '}
-          </div>{' '}
+        <div className="tk-panel" style={{ padding: 12 }}>
+          <div className="tk-eyebrow" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+            <span>01 / Libraries</span>
+            <span>{libs.filter((l) => l.exists).length} 个有脚本</span>
+          </div>
           <div style={{ maxHeight: 460, overflowY: 'auto' }}>
             {' '}
             {libs.map((l) => (
               <div
                 key={l.id}
-                className={`nav-item ${curLib === l.id ? 'active' : ''}`}
-                style={{ margin: 0, borderRadius: 2 }}
+                className={`ws-item ${curLib === l.id ? 'active' : ''}`}
                 onClick={() => setCurLib(l.id)}
+                title={l.name}
               >
-                {' '}
-                <span className="ico">
-                  <Icon name="box" size={14} />
-                </span>{' '}
-                {l.name}
-                <span className="badge">{l.fileCount}</span>{' '}
+                <span className="ws-item-name">{l.name}</span>
+                <span className="ws-item-meta">{l.fileCount} 个脚本</span>
               </div>
             ))}
             {libs.length === 0 && (
@@ -286,17 +283,15 @@ export default function ScriptsPage({ fixedLibraryId }: { fixedLibraryId?: numbe
             )}
           </div>{' '}
         </div>{' '}
-        <div className="card" style={{ padding: '12px 0 6px' }}>
-          {' '}
+        <div className="tk-panel">
+          <div className="tk-panel-head">
+            <span className="label">02 / Scripts</span>
+            <span className="t">脚本清单</span>
+            <span className="aside">{curName} · {filtered.length} 个脚本</span>
+          </div>
           <div
-            style={{
-              padding: '0 14px',
-              display: 'flex',
-              gap: 10,
-              alignItems: 'center',
-              marginBottom: 10,
-              flexWrap: 'wrap',
-            }}
+            className="tk-toolbar"
+            style={{ padding: '10px 14px', borderBottom: '1px solid var(--tk-hairline)' }}
           >
             {' '}
             <div className="search-wrap" style={{ maxWidth: 260 }}>
@@ -331,24 +326,20 @@ export default function ScriptsPage({ fixedLibraryId }: { fixedLibraryId?: numbe
             >
               ＋ 新建脚本
             </button>{' '}
-            <span className="muted" style={{ fontSize: 11.5, marginLeft: 'auto' }}>
-              {' '}
-              {curName} · {filtered.length} 个脚本
-            </span>{' '}
+            <div className="spacer" />
           </div>{' '}
           {/* 批量操作条 */}
           {sel.size > 0 && (
             <div
               style={{
-                margin: '0 14px 10px',
+                margin: '10px 14px',
                 padding: '8px 12px',
                 display: 'flex',
                 gap: 10,
                 alignItems: 'center',
                 flexWrap: 'wrap',
-                background: 'var(--accent-dim)',
-                border: '1px solid var(--accent)',
-                borderRadius: 2,
+                background: 'var(--tk-hover)',
+                border: '1px solid var(--tk-hairline-strong)',
                 fontSize: 12.3,
               }}
             >
