@@ -129,13 +129,9 @@ jobs:
         working-directory: autotest/dsh-autotest
         run: node scripts/verify-step-contract.mjs
 
-      - name: Build embed frontend
+      - name: Build standalone frontend + server
         working-directory: autotest
-        run: npm run build:embed
-
-      - name: Build plugin
-        working-directory: autotest/dsh-autotest
-        run: npm run build
+        run: npm run build:standalone
 
       # 仓库同时提交了 lib/ 产物（README 的 git 直装路径依赖它）。这里重建后校验一致性：
       # 忘记重建就提交，会让"git 直装"的用户拿到与源码不符的旧构建。
@@ -143,7 +139,7 @@ jobs:
         run: |
           # --ignore-cr-at-eol：本门禁管的是"产物是否陈旧"，不该被 CRLF/LF 差异误伤
           if ! git diff --quiet --ignore-cr-at-eol -- autotest/dsh-autotest/lib; then
-            echo "::error::autotest/dsh-autotest/lib 与源码不一致。请在本地执行 'npm run build:plugin' 后一并提交产物。"
+            echo "::error::autotest/dsh-autotest/lib 与源码不一致。请在本地执行 'npm run build:standalone' 后一并提交产物。"
             git --no-pager diff --stat --ignore-cr-at-eol -- autotest/dsh-autotest/lib
             exit 1
           fi
@@ -160,7 +156,7 @@ jobs:
           fi
           echo "版本一致：$PKG_VERSION"
 
-      - name: Pack plugin tarball
+      - name: Pack server tarball
         working-directory: autotest/dsh-autotest
         run: npm pack
 

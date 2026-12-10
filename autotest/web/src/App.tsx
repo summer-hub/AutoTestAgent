@@ -77,11 +77,7 @@ const GROUP_OF: Record<PageKey, string> = (() => {
   return Object.assign(m, DEEP_GROUP);
 })();
 
-// 嵌入 DSH GUI 时由构建注入 VITE_EMBED=1：隐藏独立侧边栏/顶栏，改用紧凑导航；
-// 模型管理不再提供自建入口（直接复用 DSH 设置 → 模型）。
-const EMBED = import.meta.env.VITE_EMBED === '1';
-
-// 兼容 '#cases' 与 '#/cases' 两种 hash 写法（深链接 / DSH iframe 内嵌）
+// 兼容 '#cases' 与 '#/cases' 两种 hash 写法（深链接）
 // 必须用 Object.hasOwn：`h in TITLES` 会命中 Object.prototype 的继承键，
 // '#constructor' / '#toString' 之类会被当成合法页面 → page 变成非法值 → 内容区全白。
 /** R8：老页面 hash 已并入库工作区，旧链接友好跳转（不留白屏）。 */
@@ -110,19 +106,11 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [backend, setBackend] = useState<{ version: string; db: string } | null>(null);
   const [booting, setBooting] = useState(true);
-  // 嵌入模式的手动收起状态（只影响导航轨宽度）；用 localStorage 记住，刷新后保持
-  const [navCollapsed, setNavCollapsed] = useState<boolean>(() => {
-    try { return localStorage.getItem('autotest.navCollapsed') === '1'; } catch { return false; }
-  });
   // 认证态势（P0-1）：checked=已问过服务端；enabled=服务端开启认证；role=当前身份（null=待登录）
   const [auth, setAuth] = useState<{ checked: boolean; enabled: boolean; role: string | null }>({ checked: false, enabled: false, role: null });
   // 标签栏「刷新当前页」用：bump 这个 key 会让内容区整棵子树 remount（等价于重新进页面），
   // 比 window.location.reload() 轻——不掉 hash、不重连 WS、不重新走登录门。
   const [contentKey, setContentKey] = useState(0);
-
-  useEffect(() => {
-    try { localStorage.setItem('autotest.navCollapsed', navCollapsed ? '1' : '0'); } catch { /* 忽略（隐私模式等） */ }
-  }, [navCollapsed]);
 
   const goto = (p: PageKey) => {
     setPage(p);
@@ -211,75 +199,6 @@ export default function App() {
 
   // 顶栏/角标文本：后端版本 + 库引擎 + （认证开启时的）当前角色
   const pillText = `${backend ? `v${backend.version} · ${backend.db}` : '连接中'}${auth.enabled && auth.role ? ` · ${ROLE_LABEL[auth.role] ?? auth.role}` : ''}`;
-  // 嵌入布局的侧栏只有 190px，底栏还要并排两个主题按钮 + 收起按钮：
-  // 完整胶囊会被裁成「0.0-rc.1 …」。这里只保留版本号，db/角色放 title 里。
-  const embedPillText = backend ? `v${backend.version}` : '连接中';
-
-  if (EMBED) {
-    // 嵌入 DSH 主区的布局：左侧导航栏 + 右侧页面详情（面包屑 + 内容）。
-    // 导航支持手动收起为图标轨道（窄宽度下由 CSS 媒体查询自动收起）。
-    return (
-      <div className={`app embed ${navCollapsed ? 'nav-collapsed' : ''}`}>
-        <aside className="embed-side">
-          <div className="embed-brand">
-            <span className="embed-logo">A</span>
-            <span className="embed-brand-text">
-              <span className="embed-brand-name">AutoTest 平台</span>
-              <span className="embed-brand-sub">鸿蒙三方库自动化测试</span>
-            </span>
-          </div>
-          <nav className="embed-nav" aria-label="主导航">
-            {NAV.map((g, gi) => (
-              <div key={g.group} className="embed-nav-group">
-                <div className="embed-nav-group-title">{String(gi + 1).padStart(2, '0')} / {g.group}</div>
-                {g.items.map((it) => (
-                  <button
-                    key={it.key}
-                    type="button"
-                    title={it.label}
-                    aria-current={page === it.key ? 'page' : undefined}
-                    className={`embed-nav-item ${page === it.key ? 'active' : ''}`}
-                    onClick={() => goto(it.key)}
-                  >
-                    <span className="ico"><Icon name={it.icon} size={15} /></span>
-                    <span className="lbl">{it.label}</span>
-                  </button>
-                ))}
-              </div>
-            ))}
-          </nav>
-          <div className="embed-side-foot">
-            <span className="tb-pill" title={backend ? `后端版本 ${backend.version} · ${backend.db}${auth.enabled && auth.role ? ` · ${ROLE_LABEL[auth.role] ?? auth.role}` : ''}` : '加载中'}>
-              <span className="dot green" /> {embedPillText}
-            </span>
-            <ThemeSwitch />
-            <button
-              type="button"
-              className="embed-collapse"
-              aria-label={navCollapsed ? '展开导航' : '收起导航'}
-              title={navCollapsed ? '展开导航' : '收起导航'}
-              onClick={() => setNavCollapsed((v) => !v)}
-            >
-              {navCollapsed ? '»' : '«'}
-            </button>
-          </div>
-        </aside>
-        <main className="embed-main">
-          <nav className="embed-crumb" aria-label="当前位置">
-            {NAV_INDEX[page] && <span className="tb-index">{NAV_INDEX[page]}</span>}
-            <span className="crumb-group">{GROUP_OF[page]}</span>
-            <span className="crumb-sep">/</span>
-            <b>{TITLES[page]}</b>
-            <span className="tb-en">{TITLE_EN[page]}</span>
-          </nav>
-          <TabBar active={page} titles={TITLES} onNavigate={goto} onRefresh={() => setContentKey((k) => k + 1)} compact />
-          <div className="embed-content">
-            <div className="content-inner">{renderPage()}</div>
-          </div>
-        </main>
-      </div>
-    );
-  }
 
   return (
     <div className="app">

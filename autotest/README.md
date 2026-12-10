@@ -1,40 +1,27 @@
 # AutoTest 平台 — 鸿蒙三方库自动化测试
 
-基于 **DeepSeek Harness 插件系统二次开发**：业务以 Cordis 插件（`dsh-autotest`）形式加载进 DSH profile，复用 `ctx.llm`（模型配置/流式调用）、`ctx.webServer`（HTTP 路由 + 静态资源）；前端已插件化为 **DSH client 插件**（侧边栏入口 + 主区 iframe 嵌入）。
+> **2026-12 变更**：DSH 插件形态（Cordis 插件 + `/autotest-web/` iframe 嵌入 + client 插件）已整体移除。
+> 现在只有两条交付链路：**独立版 Web** 与 **Tauri 桌面端**，都不依赖 DeepSeek Harness。
 
-**三条交付链路共用同一套后端源码**（`dsh-autotest/src`），按宿主不同分三个入口：
+**两条交付链路共用同一套后端源码**（`dsh-autotest/src`）：
 
 | 链路 | 入口 | 适用场景 |
 |---|---|---|
-| DSH 插件 | `lib/index.js`（Cordis） | 已装 DSH 的机器，模型配置复用 DSH 设置 |
-| 纯 Web 独立版 | `lib/standalone.js`（node:http） | 不装 DSH，`npm start` 即用；LLM 走系统配置里的 models 表 |
+| 纯 Web 独立版 | `lib/standalone.js`（node:http） | `npm start` 即用；LLM 走系统配置里的 models 表 |
 | 桌面端 | `desktop/`（Tauri v2 外壳托管上面的独立服务器） | Windows 双击即用，自带 Node 运行时与数据目录 |
 
 详细部署/运维（环境变量、集群、MySQL/Redis、托盘与排障）见 [docs/standalone-desktop.md](../docs/standalone-desktop.md)。
 
-## 架构（三链路）
+## 架构（两条链路）
 
 ```
-┌─ DeepSeek Harness 环境（profile）─────────────────────────────┐
-│  dsh --profile <name>                                         │
-│   ├─ dsh-base          （核心：llm / settings / session …）   │
-│   ├─ dsh-host-webserver（ctx.webServer，HTTP 路由）           │
-│   └─ dsh-autotest ★    （本平台业务插件）                     │
-│       ├─ 自动建表 + 种子（真实示例库，开箱即用）              │
-│       ├─ /api/autotest/*  业务 API（mini router 挂 webServer）│
-│       ├─ /autotest-web/*  嵌入版前端静态资源（lib/web）       │
-│       ├─ ctx.llm          AI 任务（模型配置全部来自 DSH 设置）│
-│       └─ node-cron        定时执行计划调度                    │
-│  ┌─ client 插件（DSH GUI 浏览器侧，dsh.client → lib/client.js）│
-│  │   └─ 侧边栏「AutoTest 平台」入口 + 主区 iframe 嵌入前端    │
-└────────────────────────────────────────────────────────────────┘
-
-┌─ 纯 Web 独立版（不依赖 DSH）──────────────────────────────────┐
+┌─ 纯 Web 独立版 ───────────────────────────────────────────────┐
 │  node dsh-autotest/lib/standalone.js                          │
-│   ├─ /api/autotest/*  同一套业务 API（自带 node:http）         │
-│   ├─ /                独立版前端 SPA（dist/web，.gz 预压缩）   │
+│   ├─ /api/autotest/*  业务 API（自带 node:http）               │
+│   ├─ /                前端 SPA（dist/web，.gz 预压缩）         │
 │   ├─ llmDirect         LLM 直连 models 表（OpenAI/Anthropic 双协议）│
-│   └─ MySQL/SQLite + Redis 可选；AUTOTEST_WORKERS 多进程集群   │
+│   ├─ SQLite/MySQL + Redis 可选；定时执行计划调度               │
+│   └─ AUTOTEST_WORKERS 多进程集群                              │
 └────────────────────────────────────────────────────────────────┘
 
 ┌─ 桌面端（Tauri v2，Windows）──────────────────────────────────┐
@@ -46,46 +33,19 @@
 └────────────────────────────────────────────────────────────────┘
 ```
 
-## 插件快速开始（DSH 环境）
+## 快速开始（独立版）
 
 ```bash
-# 1. 构建嵌入版前端（产物 → dsh-autotest/lib/web）
-cd web && npm run build:embed
+# 1. 构建前端（→ dsh-autotest/dist/web）与服务端（→ dsh-autotest/lib）
+cd autotest && npm install && npm run build
 
-# 2. 构建插件（服务端 tsc + client 包 lib/client.js）
-cd dsh-autotest && npm install && npm run build
+# 2. 起服务（默认 http://127.0.0.1:3280）
+npm start
 
-# 3. 测试 profile（已创建于 ~/.dsh/profiles/autotest-test，端口 3290）
-dsh --profile autotest-test          # 验证：curl http://localhost:3290/api/autotest/health
-
-# 4. 接入生产 web profile（GUI 重启后生效）：
-#    - ~/.dsh/profiles/web/package.json 的 dependencies 加：
-#      "dsh-autotest": "link:D:/code/HarmonyProject/20260604/AutoTestAgent/autotest/dsh-autotest"
-#    - dsh.profile.bundles 数组加 "dsh-autotest"
-#    - cd ~/.dsh/profiles/web && pnpm install && 重启 dsh web
-#    - 此后 GUI 自带 /api/autotest/* 业务 API + /autotest-web/* 嵌入前端 +
-#      侧边栏「AutoTest 平台」入口（client 插件经 /plugins/dsh-autotest/client.js 下发）；
-#      AI 任务直接用 DSH 设置的模型
+# 3. 验证
+curl http://127.0.0.1:3280/api/autotest/health
 ```
 
-## 从 GitHub 迁移到新 DSH 环境
-
-仓库已提交 `dsh-autotest/lib/` 构建产物（服务端编译 + client 包 + 嵌入版前端），新机器无需本地构建即可直接安装：
-
-```bash
-# 1. 一键安装（等价于在 profile 目录执行 pnpm add）
-dsh plugin --profile web add github:summer-hub/AutoTestAgent#path:/autotest/dsh-autotest
-
-# 2. 注册 bundle：~/.dsh/profiles/web/package.json 的
-#    dsh.profile.bundles 数组加 "dsh-autotest"
-
-# 3. 放行原生依赖构建：~/.dsh/profiles/web/pnpm-workspace.yaml 追加
-#    onlyBuiltDependencies: [better-sqlite3]
-#    （或 cd ~/.dsh/profiles/web && pnpm approve-builds 交互勾选）
-
-# 4. 安装并重启 DSH
-dsh plugin --profile web install
-```
 
 > 跨平台坑：`better-sqlite3` 是原生模块，node_modules 不能跨机器/跨系统拷贝，到新机器一律重新安装。要求 Node ≥ 20。
 >
@@ -95,7 +55,7 @@ dsh plugin --profile web install
 
 ```bash
 hdc list targets                    # 1. 确认设备被识别（输出 serial，而非 [Empty]）
-curl -X POST http://localhost:3080/api/autotest/devices/scan   # 2. 设备页「识别设备」，应新增真机 serial（来源 hdc）
+curl -X POST http://localhost:3280/api/autotest/devices/scan   # 2. 设备页「识别设备」，应新增真机 serial（来源 hdc）
 ```
 
 3. 设备页确认设备显示「在线」（型号/系统版本来自 `hdc shell param get`）
@@ -109,25 +69,19 @@ curl -X POST http://localhost:3080/api/autotest/devices/scan   # 2. 设备页「
 
 > 无设备时执行计划会**直接置为失败**并写明原因，不再回退模拟；`AUTOTEST_HDC` 环境变量可指定 hdc 路径。
 
-### 方式二：GitHub Release 单文件安装（适合"只装不开发"的环境）
+### 方式二：Release 服务端 tarball（适合「只跑不开发」的环境）
 
 ```bash
-cd autotest && npm run build:plugin        # 先构建（嵌入版前端 + 服务端 + client）
-cd dsh-autotest && npm pack                # 产出 dsh-autotest-<version>.tgz
+cd autotest && npm run build:standalone        # 先构建（前端 dist/web + 服务端 lib）
+cd dsh-autotest && npm pack                    # 产出 dsh-autotest-<version>.tgz
 ```
 
-把 tarball 传到 GitHub Release，profile 直接写 URL（和你现在 `dsh-at-file` 的装法一样）：
-
-```jsonc
-// ~/.dsh/profiles/<name>/package.json
-// 版本号与 dsh-autotest/package.json 的 version 保持一致（CI 会校验 tag 与版本一致）
-"dsh-autotest": "https://github.com/summer-hub/AutoTestAgent/releases/download/v1.0.0-rc.1/dsh-autotest-1.0.0-rc.1.tgz"
-```
+解压后 `npm install --omit=dev && node lib/standalone.js` 即可起服务（Release 页面同样挂着这个 tarball）。
 
 仓库已配好 GitHub Actions（打 `v*` tag 自动构建并发布 Release + tarball）。发布前会跑类型检查、37 套自检、`lib/` 产物一致性与 tag/版本一致性校验：
 
 ```bash
-# 先改 dsh-autotest/package.json 的 version，并 npm run build:plugin 提交产物，再打 tag
+# 先改 dsh-autotest/package.json 的 version，并 npm run build:standalone 提交产物，再打 tag
 git tag v1.0.0-rc.1 && git push origin v1.0.0-rc.1
 ```
 
@@ -135,25 +89,23 @@ git tag v1.0.0-rc.1 && git push origin v1.0.0-rc.1
 
 ```
 autotest/
-├── dsh-autotest/           # ★ DSH 服务端插件（Cordis）
+├── dsh-autotest/           # ★ 服务端（独立版 + 桌面端内置）
 │   └── src/
-│       ├── index.ts        # apply(ctx)：建表种子 / webServer 注册 / 调度器 / 启动清理
-│       ├── static.ts       # /autotest-web/* 静态资源 handler（嵌入版前端）
-│       ├── client/         # DSH client 插件（侧边栏入口 + iframe 嵌入，DOM 注入）
+│       ├── standalone.ts   # node:http 入口：建表种子 / 路由挂载 / 调度器 / 启动清理 / 集群
+│       ├── static.ts       # / 静态资源 handler（dist/web + .gz 预压缩）
 │       ├── api/http.ts     # mini router + 全部业务 API（库/用例/模型/Prompt/任务/计划/设备）
 │       ├── db/             # schema.ts / schema-sqlite.ts / connection.ts / seed.ts（自动初始化）
 │       ├── db/repository.ts# 分表路由层（library_id % shardCount，当前仍返回单表）
-│       └── services/       # llmHarness / executor / planExecutor / scheduler / analyzer / reaper / secrets / cache
-│   ├── scripts/build-client.mjs        # esbuild → lib/client.js（__ModuleLoader__ 信封）
+│       └── services/       # llmDirect / llmCore / executor / planExecutor / scheduler / analyzer / reaper / secrets / cache
 │   ├── scripts/verify-data-integrity.mjs  # 数据层自检（事务/归档/种子/脱敏/运行态）
 │   ├── scripts/verify-api-guard.mjs       # API 门禁自检（同源/体积/入参/缓存/信封）
 │   ├── scripts/verify-step-contract.mjs   # 生成端句式 ↔ 执行端映射契约
 │   ├── scripts/stress.mjs             # 压测（冷/热缓存对比，QPS/p50/p95/p99）
-│   └── lib/web/            # 嵌入版前端静态产物（由 web npm run build:embed 生成）
-├── web/                    # 前端 React 18 + Vite + TS（DSH 深色风格，嵌入 DSH 主区）
+│   └── dist/web/           # 前端静态产物（由 web npm run build:standalone 生成）
+├── web/                    # 前端 React 18 + Vite + TS（ToolKnit 皮肤）
 │   └── src/
 │       ├── api.ts          # API 客户端（类型安全；列表信封兼容新旧后端形状）
-│       ├── App.tsx         # 布局 + hash 路由（VITE_EMBED=1 时用嵌入紧凑布局）
+│       ├── App.tsx         # 布局 + hash 路由（侧栏 + 顶栏 + 多标签页签）
 │       └── pages/          # Home / Cases / Tasks / Plans / Analysis / Attribution / Debug / Devices / Prompts / Scripts / Settings
 ├── shared/                 # 前后端共享领域类型
 └── preview/                # 高保真交互原型（index.html）+ 预览图（shots/ + 总览.html）
@@ -192,10 +144,10 @@ Redis 缓存与连接池已落地；分表路由层存在但未启用（当前 S
 
 ## 里程碑状态
 
-- ✅ **M0** monorepo 脚手架（web + shared + 插件）
+- ✅ **M0** monorepo 脚手架（web + shared + 服务端）
 - ✅ **M1** 数据库 Schema + 种子（真实示例库 + 内置 Prompt/模型/配置）
 - ✅ **M2** 后端 API：用例 CRUD + **版本自动递增 + 回滚 + 版本历史**（已验证）
-- ✅ **M3** 前端框架 + DSH 风格布局 + 首页 + 用例库页（真实数据联调）
+- ✅ **M3** 前端框架 + 布局 + 首页 + 用例库页（真实数据联调）
 - ✅ **M4** 任务管理（对话 + 预置卡片，AI 真实执行）+ Prompt 管理 + 模型连通性测试
 - ✅ **M5** 执行计划（立即/定时 cron/单独/批量/全量 + 执行记录与 AI 思考 + node-cron 调度）+ 设备管理 + 调试会话（轨迹/思考/追问）
 - ✅ **M6a** Excel 导入导出（/cases/export 导出 xlsx / /cases/import 解析入库 + Cases 页按钮）
@@ -240,7 +192,7 @@ Redis 缓存与连接池已落地；分表路由层存在但未启用（当前 S
 
 ```bash
 cd autotest
-npm run typecheck     # web + 插件类型检查
+npm run typecheck     # web + 服务端类型检查
 npm run verify:all    # 构建 + 37 套自检（无设备 / 无 hypium 的项自动跳过）
 ```
 

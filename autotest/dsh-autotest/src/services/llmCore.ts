@@ -1,10 +1,9 @@
 // LLM 调用核心（无框架依赖）：类型 / 统一埋点 / JSON 容错解析 / 取消信号合并。
 //
-// 这个文件是**双入口共用的地基**：
-//  - DSH 插件入口（index.ts → llmHarness.makeLlm）复用它；
-//  - 独立服务器入口（standalone.ts → llmDirect.makeDirectLlm）也复用它。
-// 因此这里禁止 import 任何 @deepseek-ai/* 包（否则独立版不装 DSH 就跑不起来）。
-// DSH 专属的 makeLlm(ctx) 留在 llmHarness.ts；直连 models 表的实现在 llmDirect.ts。
+// 独立服务器入口（standalone.ts → llmDirect.makeDirectLlm）唯一复用这套地基。
+// （2026-12 起不再有 DSH 插件入口：插件版已移除，只保留独立服务器 + 桌面端。）
+// 这里禁止 import 任何 @deepseek-ai/* 包，保证服务端零 DSH 依赖。
+// 直连 models 表的实现在 llmDirect.ts。
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,10 +11,8 @@ import { writeFileSync } from 'node:fs';
 import { workspaceDir } from './gitRepo.js';
 
 /**
- * 读取 DSH 设置（~/.dsh/settings.yaml）里的 agent-default-model，即 DSH 当前实际默认模型。
- * 文件不存在 / 未安装 DSH 时返回 null——独立版没有 DSH，这个函数就是天然返回 null 的兜底，
- * 所以放这里（而非 llmHarness.ts）：否则任何 import 它的模块都会把 @deepseek-ai/dsh-llm
- * 拖进运行时依赖链（http.ts → llmHarness → dsh-llm），独立服务器直接起不来。
+ * 读取 DSH 设置（~/.dsh/settings.yaml）里的 agent-default-model，作为**可选的**默认模型来源。
+ * 文件不存在 / 没装 DSH 时返回 null——独立版天然走这条兜底路径，不影响启动。
  */
 export function readDshDefaultModel(): { provider: string; model: string } | null {
   const home = process.env.DSH_HOME || path.join(os.homedir(), '.dsh');

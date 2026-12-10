@@ -16,7 +16,6 @@ const outDir = join(webRoot, '..', 'dsh-autotest', 'dist', 'web');
 const GZIP_EXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.map']);
 
 process.env.VITE_API_BASE = '/api/autotest';
-delete process.env.VITE_EMBED; // 独立版不是嵌入布局（侧边栏 + 顶栏 + 设置弹窗）
 
 await build({
   configFile: join(webRoot, 'vite.config.ts'),

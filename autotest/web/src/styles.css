@@ -12,8 +12,8 @@
      第一层 --tk-*   语义令牌（背景 / 墨色 / 发丝线 / 表面 / 强调）
      第二层 --bg ... 兼容旧名，全部指向第一层；视图内联样式无需改动
    主题优先级：
-     :root                                → auto：跟随 DSH 宿主（--dsw-* 优先）
-     :root[data-theme="light"|"dark"]      → 显式主题：字面量，绝不引用 --dsw-*
+     :root                                → 深色字面量（平台默认观感）
+     :root[data-theme="light"|"dark"]      → 显式主题：对应字面量
    ============================================================================ */
 
 /* ============================================================================
@@ -22,15 +22,15 @@
 :root {
   color-scheme: light dark;
 
-  /* ---- 第一层：语义令牌（auto / 跟随宿主；宿主没有令牌时落到深色字面量） ---- */
-  --tk-bg: var(--dsw-alias-bg-base, #08080a);
-  --tk-bg-raised: var(--dsw-alias-bg-layer-1, #0b0b0d);
-  --tk-surface: var(--dsw-alias-bg-layer-2, #101012);
-  --tk-surface-2: var(--dsw-alias-bg-layer-3, #161619);
-  --tk-control: var(--dsw-alias-interactive-bg-hover, #1e1e22);
-  --tk-hairline: var(--dsw-alias-border-l2, rgba(255, 255, 255, .08));
-  --tk-hairline-strong: var(--dsw-alias-border-l3, rgba(255, 255, 255, .17));
-  --tk-ink: var(--dsw-alias-label-primary, #f4f4f2);
+  /* ---- 第一层：语义令牌（默认深色；显式浅色主题在下面的 data-theme 块里覆盖） ---- */
+  --tk-bg: #08080a;
+  --tk-bg-raised: #0b0b0d;
+  --tk-surface: #101012;
+  --tk-surface-2: #161619;
+  --tk-control: #1e1e22;
+  --tk-hairline: rgba(255, 255, 255, .08);
+  --tk-hairline-strong: rgba(255, 255, 255, .17);
+  --tk-ink: #f4f4f2;
   /* 二/三级文字由墨色与底色混合得到：宿主给浅色令牌时自动变深，不需要两套字面量 */
   --tk-ink-2: color-mix(in srgb, var(--tk-ink) 76%, var(--tk-bg));
   --tk-ink-3: color-mix(in srgb, var(--tk-ink) 54%, var(--tk-bg));
@@ -70,11 +70,11 @@
   /* 几何：toolknit 的窗口圆角是 0，控件只留 2px 倒角，靠发丝线分块而不是圆角 */
   --radius: 2px;
 
-  /* 主题色（默认跟随宿主；独立运行时落到墨色） */
-  --accent: var(--dsw-alias-button-primary-fill, #f4f4f2);
-  --accent2: var(--dsw-alias-button-primary-hover, #ffffff);
-  --accent-dim: var(--dsw-alias-interactive-bg-hover-accent, rgba(255, 255, 255, .09));
-  --on-accent: var(--dsw-alias-label-primary-foreground, #0a0a0b);
+  /* 主题色（默认墨色，与 ToolKnit 的 ink accent 一致） */
+  --accent: #f4f4f2;
+  --accent2: #ffffff;
+  --accent-dim: rgba(255, 255, 255, .09);
+  --on-accent: #0a0a0b;
 
   /* 主题色swatch（浅色主题里换成深色版本，保证在白底上可见） */
   --pk-auto: linear-gradient(135deg, #f4f4f2 0 50%, #0a0a0b 50% 100%);
@@ -160,12 +160,12 @@
   --on-accent: #ffffff;
 }
 
-/* ---- 主题色：auto（跟随宿主）+ 五个低饱和预设 ---- */
+/* ---- 主题色：auto（墨色）+ 五个低饱和预设 ---- */
 :root[data-accent="auto"] {
-  --accent: var(--dsw-alias-button-primary-fill, #f4f4f2);
-  --accent2: var(--dsw-alias-button-primary-hover, #ffffff);
-  --accent-dim: var(--dsw-alias-interactive-bg-hover-accent, rgba(255, 255, 255, .09));
-  --on-accent: var(--dsw-alias-label-primary-foreground, #0a0a0b);
+  --accent: #f4f4f2;
+  --accent2: #ffffff;
+  --accent-dim: rgba(255, 255, 255, .09);
+  --on-accent: #0a0a0b;
 }
 :root[data-theme="light"][data-accent="auto"] {
   --accent: #14140f;
@@ -209,7 +209,6 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-body.dsh-embed-host { background: transparent !important; }
 ::selection { background: var(--accent); color: var(--on-accent); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -647,7 +646,7 @@ tr:last-child td { border-bottom: none; }
 .step.active { background: var(--tk-hover); border-radius: 6px; padding-left: 8px; padding-right: 8px; }
 
 /* ============================================================================
-   9. 设置弹窗（DSH 风格外壳，ToolKnit 皮肤）
+   9. 设置弹窗（ToolKnit 外壳与皮肤）
    ============================================================================ */
 .s-overlay { display: none; position: fixed; inset: 0; z-index: 60; align-items: center; justify-content: center; }
 .s-overlay[style*="display: flex"], .s-overlay.show { display: flex; }
@@ -737,60 +736,6 @@ tr:last-child td { border-bottom: none; }
 .theme-swatch.on { border-color: var(--tk-ink); box-shadow: 0 0 0 2px var(--tk-bg), 0 0 0 3px var(--tk-ink); }
 
 /* ============================================================================
-   11. 嵌入 DSH 模式（左导航 + 右内容）
-   ============================================================================ */
-.app.embed { height: 100%; flex-direction: row; min-height: 0; }
-.embed-side { width: 190px; min-width: 190px; display: flex; flex-direction: column; background-color: var(--tk-bg-raised); background-image: var(--tk-stripe); background-size: 38px 100%; border-right: 1px solid var(--tk-hairline); }
-.embed-brand { flex: none; display: flex; align-items: center; gap: 9px; padding: 18px 14px 14px; border-bottom: 1px solid var(--tk-hairline); }
-.embed-logo { width: 26px; height: 26px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--tk-ink); color: var(--tk-bg); font-family: var(--display); font-size: 12px; font-weight: 700; }
-.embed-brand-text { display: flex; flex-direction: column; min-width: 0; }
-.embed-brand-name { font-family: var(--display); font-size: 13px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
-.embed-brand-sub { font-family: var(--mono); font-size: 8px; letter-spacing: .12em; text-transform: uppercase; color: var(--tk-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.embed-nav { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 8px 12px; }
-.embed-nav-group + .embed-nav-group { margin-top: 2px; }
-.embed-nav-group-title { padding: 12px 8px 5px; font-family: var(--mono); font-size: 8.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--tk-ink-3); }
-.embed-nav-item { position: relative; display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 9px; margin-bottom: 1px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--tk-ink-2); font-family: inherit; font-size: 12px; text-align: left; white-space: nowrap; cursor: pointer; transition: background .15s ease, color .15s ease; }
-.embed-nav-item:hover { background: var(--tk-hover); color: var(--tk-ink); }
-.embed-nav-item.active { background: var(--tk-ink); border-color: var(--tk-ink); color: var(--tk-bg); font-weight: 600; }
-.embed-nav-item .ico { width: 16px; height: 16px; flex: none; display: grid; place-items: center; color: var(--tk-ink-3); }
-.embed-nav-item.active .ico { color: var(--tk-bg); }
-.embed-nav-item .lbl { overflow: hidden; text-overflow: ellipsis; }
-.embed-side-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; border-top: 1px solid var(--tk-hairline); }
-.embed-side-foot .tb-pill { flex: 1 0 100%; min-width: 0; justify-content: flex-start; padding: 4px 8px; font-size: 9px; overflow: hidden; }
-.app.embed:not(.nav-collapsed) .embed-side-foot > div { margin-left: auto; }
-.embed-collapse { flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--tk-hairline); border-radius: 7px; background: transparent; color: var(--tk-ink-3); cursor: pointer; font-size: 12px; line-height: 1; font-family: inherit; }
-.embed-collapse:hover { color: var(--tk-ink); border-color: var(--tk-hairline-strong); background: var(--tk-hover); }
-.embed-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.embed-crumb { flex: none; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 18px; background: var(--tk-bg); border-bottom: 1px solid var(--tk-hairline); font-family: var(--mono); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--tk-ink-3); }
-.embed-crumb b { color: var(--tk-ink); font-family: var(--sans); font-size: 12px; letter-spacing: 0; text-transform: none; }
-.embed-crumb .crumb-sep { opacity: .5; }
-.embed-crumb .tb-en { margin-left: 2px; }
-.embed-content { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 22px 40px; }
-.embed-content > .page-title { font-size: 22px; }
-
-/* 收起为图标轨道 */
-.app.embed.nav-collapsed .embed-side { width: 58px; min-width: 58px; }
-.app.embed.nav-collapsed .embed-brand { justify-content: center; padding: 16px 6px 12px; }
-.app.embed.nav-collapsed .embed-brand-text,
-.app.embed.nav-collapsed .embed-nav-group-title,
-.app.embed.nav-collapsed .embed-nav-item .lbl,
-.app.embed.nav-collapsed .embed-side-foot .tb-pill,
-.app.embed.nav-collapsed .embed-side-foot .theme-cluster { display: none; }
-.app.embed.nav-collapsed .embed-nav { padding: 8px 6px; }
-.app.embed.nav-collapsed .embed-nav-item { justify-content: center; padding: 8px 0; }
-.app.embed.nav-collapsed .embed-side-foot { justify-content: center; padding: 8px 6px 10px; }
-
-@media (max-width: 560px) {
-  .embed-side { width: 58px; min-width: 58px; }
-  .embed-brand { justify-content: center; padding: 16px 6px 12px; }
-  .embed-brand-text, .embed-nav-group-title, .embed-nav-item .lbl,
-  .embed-side-foot { display: none; }
-  .embed-nav { padding: 8px 6px; }
-  .embed-nav-item { justify-content: center; padding: 8px 0; }
-  .embed-crumb { padding: 0 12px; }
-  .embed-content { padding: 16px 14px 32px; }
-}
-
 /* ============================================================================
    12. 分析动画
    ============================================================================ */
@@ -1047,3 +992,4 @@ tr:last-child td { border-bottom: none; }
   .content { padding: 18px 16px 40px; }
   .tb-pill { display: none; }
 }
+

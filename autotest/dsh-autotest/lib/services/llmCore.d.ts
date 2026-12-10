@@ -1,8 +1,6 @@
 /**
- * 读取 DSH 设置（~/.dsh/settings.yaml）里的 agent-default-model，即 DSH 当前实际默认模型。
- * 文件不存在 / 未安装 DSH 时返回 null——独立版没有 DSH，这个函数就是天然返回 null 的兜底，
- * 所以放这里（而非 llmHarness.ts）：否则任何 import 它的模块都会把 @deepseek-ai/dsh-llm
- * 拖进运行时依赖链（http.ts → llmHarness → dsh-llm），独立服务器直接起不来。
+ * 读取 DSH 设置（~/.dsh/settings.yaml）里的 agent-default-model，作为**可选的**默认模型来源。
+ * 文件不存在 / 没装 DSH 时返回 null——独立版天然走这条兜底路径，不影响启动。
  */
 export declare function readDshDefaultModel(): {
     provider: string;

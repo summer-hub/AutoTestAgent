@@ -1,17 +1,17 @@
-# AutoTest Agent — DeepSeek Harness 自动化测试插件
+# AutoTest Agent — 鸿蒙三方库自动化测试平台
 
-面向鸿蒙三方库的自动化测试平台，以 **DeepSeek Harness（DSH）插件** 形式交付：安装后 DSH Web 侧边栏出现「AutoTest 平台」入口，用例库、AI 任务、执行计划、设备管理开箱即用。
+面向鸿蒙三方库的自动化测试平台。两种交付形态：**独立版 Web**（`npm start` 起服务）与 **Tauri 桌面端**（内置服务器，双击即用）；用例库、AI 任务、执行计划、设备管理开箱即用。
 
 ## 功能特性
 
 - **用例库**：种子只注册少量真实示例库（`repo_url` 指向真实仓库），其余三方库由「拉取仓库代码」按需创建；用例由 AI 生成 / Excel 导入 / 问题单跟踪产生（不灌虚假数据），支持增删改查、版本历史与回滚、Excel 导入导出
-- **AI 任务**：复用 DSH 模型配置，对话式任务 + 预置卡片，LLM 输出 JSON 容错 + 多模型重试
+- **AI 任务**：自带模型配置（BaseURL + Key，OpenAI / Anthropic 双协议），对话式任务 + 预置卡片，LLM 输出 JSON 容错 + 多模型重试
 - **执行计划**：立即 / 定时（cron）/ 单独 / 批量 / 全量五种模式；真机执行走 Hypium（xdevice）脚本，**无在线真机时计划直接置为失败并写明原因，不会回退模拟**；支持失败策略（重试 / 整库中止）
 - **设备管理**：hdc 真机识别（型号/系统版本）、历史设备维护；「打开应用」支持 `device.appAbilities` 映射
 - **仓库同步**：`pull_repo` / `update_repo` 真实 git 拉取更新 + 变更文件解析，支持弹窗输入仓库地址直接拉取，内置「仓库目录 / 脚本目录」浏览服务器本地代码；`to_script` 脚本落盘
 - **真实用例生成**：`write_cases` 基于已下载仓库的 bundleName / mainAbility / 页面代码设计真实 UI 用例（步骤可触发、预期写明动画与日志）；用例支持增删改、来源分类（AI 生成 / 老库存量 / 问题单跟踪）、DTS 问题单链接跳转
 - **数据分析 / 归因**：从 GitCode 拉取真实 PR，AI 分析用例更新点、影响范围与风险；失败执行支持自由勾选（可跨库）归因；可指定 #PR 单独分析、实时进度动画、结果小卡片放大查看
-- **前端插件化**：DSH client 插件侧边栏入口 + 主区 iframe 嵌入，复用 DSH 深色风格
+- **交付形态（R10，2026-12）**：只保留独立版 Web 与 Tauri 桌面端；DSH 插件版（client 插件 + `/autotest-web/` iframe 嵌入）已整体移除，前端不再依赖宿主皮肤令牌
 - **并发与缓存**：LRU/Redis 缓存（写路径按前缀失效）、MySQL 连接池；`repository.ts` 预留了 `library_id % 16` 分表路由层，**当前仍是单表**（`caseTableFor()` 恒返回 `cases`），README 中的 QPS 数字来自开发期单机 SQLite 压测
 - **agent 接口层双件套**（CLI + MCP Server）：`agent-tools/` 把平台能力包装成 AI Agent Bot 即插即用的接口——CLI（octo-cli 模式：stdout JSON envelope + stderr 确定性错误分类 + 退出码 0/2/3/4/5 + 零交互）与 MCP stdio server（initialize / tools/list / tools/call）；**39 条命令规格是单一事实源**（CLI help 树 / MCP inputSchema / 路由漂移检测三端消费），危险操作本地 `--confirm` + 服务端审批流双闸门，令牌走平台 RBAC
 - **规则注入（B3）**：`rules/` 11 条开发纪律（octospec 风格 frontmatter：`inject_when.paths/touches` + `load_bearing` + `priority`）——按代码触碰路径/主题向编码 agent 注入（CLI / MCP `rules.inject` / 本地 `scripts/inject-rules.mjs`，支持 `--from-git`），预算内全文、超预算退摘要行；索引 CI 防漂移
@@ -19,89 +19,49 @@
 - **可回归自检**：`npm run verify:all` 覆盖 39 套离线自检（事务隔离 / 归档列 / 密钥脱敏 / 运行态清理 / 数据目录迁出 / API 门禁 / 凭据加密 / 认证 RBAC / 指标与日志 / 遍历候选规则 / 仓库路径 / xlsx 同步 / 目录引导 / 接口面提取 / 覆盖矩阵 / demo 场景 / 用例计划 / 可测性与补丁 / oracle 与反假通过 / 分流规则 / 脚本绑定 / 任务 lane 与取消 / 危险操作审批 / 轨迹事件流 / LLM 重试换模型与 token 预算与限流 / 知识库 / 技能供应链锁 / 用例↔接口关联 / Hypium 工程布局与命名契约 / 判据运行期真跑 / 步骤句式契约 / 架构治理 / agent 接口层 / 规则注入 / WS 通道 / envkit 契约与失败分类 / 全量采集流水线 / L2 增量采集 / 环境端到端 / 队列汇总 / 问题归因），CI 逐个接入（详见[autotest/README.md](autotest/README.md)）
 - **环境与资源纵轴（R0–R4，2026-10 重构）**：把平台核心对象从「用例」扩展为「**一次可复现的测试运行**= 代码 × 环境画像 × 资源集 × 用例 × 设备」。此前约 90% 工程量在链尾（用例→矩阵→脚本→执行→归因），而链头（克隆→依赖→构建→装包→资源→环境）近乎为 0；本纵轴补齐它，**不推倒重来**（三入口 / md 唯一事实源 / RBAC / 审批 / WS / agent 接口层全部保留复用）。设计取舍与全量规模化策略见 [docs/重构方案-环境与资源纵轴.md](docs/重构方案-环境与资源纵轴.md)
 - **问题归因闭环（R5）**：对**任意**用例有疑问都能发起一次完整调查——在「测试用例」页填「问题现象」→ AI 克隆工程、组装上下文（用例/oracle/页面源码/真机遍历 dump/接口签名/执行日志/README）定位根因并给出**可回查的证据** → 有真机则自测试复现（**无真机一律失败并写明原因，绝不回退模拟**）→ 人工验收（通过则沉淀为知识条目，下次同类问题可召回；驳回也留理由供反查）。与既有归因分析分工明确：那个分析**执行失败**（输入是失败轨迹），本功能分析**人的疑问**（输入是用例 + 人写的现象）。新增 `cases.symptom` 列与 `issue_tickets` 工单表、`services/issueRoot.ts`、executor `analyze_issue` 任务、`/issues*` 6 条路由（RBAC：读 viewer / 写 operator）、web「问题归因」页、agent-tools `issues.*` 6 条规格
-- **多标签导航 + 主题切换（R7，参考 ruoyi-vue-pro）**：打开过的页面在顶部形成页签，可点击切换、单个关闭、关闭其他/全部、刷新当前页，刷新浏览器后恢复（hash 仍是唯一事实源，首页不可关、不允许关到空）；顶栏支持亮/暗主题与 6 种主题色切换，写 localStorage 持久化，嵌入 DSH 时默认跟随宿主皮肤、显式选择可覆盖（CSS 变量按 `data-theme`/`data-accent` 分组，显式主题用字面量确保压过宿主同步）。另做 UI 视觉体系统一：按钮层级补 danger、统一空状态、表格末行去双线与表头吸顶、浅色主题卡片阴影
+- **多标签导航 + 主题切换（R7，参考 ruoyi-vue-pro）**：打开过的页面在顶部形成页签，可点击切换、单个关闭、关闭其他/全部、刷新当前页，刷新浏览器后恢复（hash 仍是唯一事实源，首页不可关、不允许关到空）；顶栏支持亮/暗主题与 6 种主题色切换，写 localStorage 持久化（CSS 变量按 `data-theme`/`data-accent` 分组）。另做 UI 视觉体系统一：按钮层级补 danger、统一空状态、表格末行去双线与表头吸顶
 - **ToolKnit 皮肤（R9，2026-12）**：前端视觉整体换到 `toolknit-desktop` v3.x 的设计语言——单色墨黑/纸白 + 发丝线分区（不用阴影与大圆角）、编辑部式排版（等宽大写小标签 + 高对比标题）、表格数字等宽对齐、侧栏 01–05 编号 + 英文副标；emoji 导航图标换成零依赖线性 SVG（`web/src/components/Icon.tsx`）；几何收敛到 2px 倒角，颜色只留给 成功/失败/警告 三态（装饰色映射成墨色梯度）；令牌分两层（`--tk-*` 语义层 + 旧名兼容层），首页 / 任务 / 库工作区 / 用例四页按新版块语言重写，其余页面只换令牌即自动跟随。验证脚本见 `autotest/scripts/browser-test/`（`ui-walk.mjs` 全量 17 页 + `shot.mjs` 单页探针）
 
-## 安装
+## 安装与运行
 
-要求：Node ≥ 20，DSH 环境（`dsh` CLI）。
+要求：Node ≥ 20。两种交付形态，**都不再依赖 DeepSeek Harness**（插件版已于 2026-12 移除，见文末「从 DSH 插件版迁移」）。
 
-```bash
-# 1. 用 dsh plugin 安装（等价于在 profile 目录执行 pnpm add）
-dsh plugin --profile web add github:summer-hub/AutoTestAgent#path:/autotest/dsh-autotest
-```
-
-```jsonc
-// 2. 注册 bundle：编辑 ~/.dsh/profiles/web/package.json
-//    dsh.profile.bundles 数组加入 "dsh-autotest"
-"dsh": {
-  "profile": {
-    "bundles": ["@deepseek-ai/dsh-base", "dsh-autotest"]
-  }
-}
-```
-
-```yaml
-# 3. 放行原生依赖构建（pnpm 10 默认拦截 postinstall，better-sqlite3 必须放行）
-#    编辑 ~/.dsh/profiles/web/pnpm-workspace.yaml，追加：
-onlyBuiltDependencies:
-  - better-sqlite3
-```
+### A. 独立版（Web）
 
 ```bash
-# 4. 安装依赖并重启 DSH
-dsh plugin --profile web install
-# 重启 DSH Web 后，侧边栏出现「AutoTest 平台」入口
+cd autotest
+npm install
+npm run build      # 前端（ToolKnit 皮肤）+ 服务端
+npm start          # 默认 http://127.0.0.1:3280
 ```
 
-> 如果第 3 步不想手改配置，也可以执行 `cd ~/.dsh/profiles/web && pnpm approve-builds`，交互式勾选 `better-sqlite3`。
->
-> 国内网络访问 GitHub 需要代理时，先给 git 配代理：`git config --global http.proxy http://127.0.0.1:7890`（按你的实际代理端口调整）。
+| 环境变量 | 作用 | 默认 |
+|---|---|---|
+| `AUTOTEST_PORT` | 监听端口 | `3280` |
+| `AUTOTEST_DATA_DIR` | 数据目录（sqlite / 资源 / 仓库克隆） | 安装根下 `autotest-data/`（源码直跑时是 `autotest/autotest-data/`） |
 
-### 新机器安装检查清单（装完看不到插件时逐条排查）
+- 健康检查：`GET /api/autotest/health`；业务 API：`/api/autotest/*`
+- AI 任务用「系统配置 → 模型」里填的自建模型（BaseURL + Key，OpenAI / Anthropic 双协议），不再借用宿主模型配置
 
-只往 `package.json` 里写依赖声明**不会**安装插件，以下步骤缺一不可（以 tar 包 URL 为例，git 方式同理）：
+### B. 桌面端（Tauri）
 
-```powershell
-# 1. 声明依赖：编辑 ~/.dsh/profiles/web/package.json 的 dependencies 加：
-#    "dsh-autotest": "https://github.com/summer-hub/AutoTestAgent/releases/download/v1.0.0-rc.1/dsh-autotest-1.0.0-rc.1.tgz"
-#    然后必须执行安装（光写不装等于没写）：
-cd $env:USERPROFILE\.dsh\profiles\web
-pnpm install
-
-# 2. 注册 bundle：同一个 package.json 里 dsh.profile.bundles 数组加 "dsh-autotest"
-#    （不加这行，DSH 根本不会加载插件）
-
-# 3. 放行原生模块：pnpm-workspace.yaml 里加 onlyBuiltDependencies: [better-sqlite3]
-#    然后重新 pnpm install（不然 better-sqlite3 没编译，插件启动即崩）
-
-# 4. 完全重启 DSH（杀进程重来，不是刷新浏览器），再 dsh --profile web
-
-# 5. 验证（最硬的判断标准）：health 接口返回 {"ok":true,...} 即插件已加载
-Invoke-RestMethod http://localhost:3080/api/autotest/health
-# 端口以你的 web profile 实际端口为准
+```bash
+cd autotest/desktop
+npm install
+npm run build      # 前端 + 内置服务器 + 安装包
 ```
 
-常见坑：
+桌面端内置同一套服务器，装完双击即用，用户机器不需要 Node 环境。
 
-- `node_modules/dsh-autotest` 不存在 → 没执行安装，或 URL 下载失败（国内直连 GitHub 超时需代理，或改用本地 tgz 文件）。
-- 安装了但 `health` 不通 → 多半是 bundle 没注册，或 better-sqlite3 没编译（`pnpm install` 时留意 `Ignored build scripts` 警告）。
-- `health` 通了但侧边栏看不到 → GUI 缓存问题：强制刷新 / 清浏览器缓存，让 DSH Web 重新加载 client 插件。
-- 之前装过旧 tarball → pnpm 会缓存旧包，需 `pnpm update dsh-autotest` 或删掉 `node_modules/dsh-autotest` 重装（旧包缺 `cordis.patch.yml`，装了也起不来）。
-- **接口报 404 但页面能打开** → 前端产物与后端进程版本不一致（只替换了 `lib/web`、没重启宿主）。重启 DSH 即可；新前端已兼容新旧两种列表返回，不会白屏。
+### 从 DSH 插件版迁移
 
-也可以把 tgz 下载到本地后用 `"dsh-autotest": "file:./dsh-autotest-1.0.0-rc.1.tgz"` 或 `pnpm add ./dsh-autotest-1.0.0-rc.1.tgz`，离线环境更稳；第 2~5 步不变。
-
-安装成功后：
-
-- 健康检查：`GET /api/autotest/health`
-- 业务 API：`/api/autotest/*`（用例 / 任务 / 计划 / 设备 / Prompt / 分析）
-- 嵌入前端：`/autotest-web/*`
-- AI 任务直接使用 DSH「设置 → 模型」里配置的模型
+- **数据不用搬**：独立版默认读同一份 `~/.dsh/autotest-data/autotest.sqlite3`，也可以 `AUTOTEST_DATA_DIR` 指过去。
+- **清理 host 侧残留**：老插件会在 DSH profile 里注册 `dsh-autotest` bundle，请从 `~/.dsh/profiles/<name>/package.json` 的 `dsh.profile.bundles` 里移除，再重装该 profile 依赖。
+- **不要再找 `/autotest-web/`**：插件版的路由已删除，现在只有独立服务器（默认 `/`）与桌面端。
 
 ### 迁移环境 / 数据分析轮次说明
 
-- **迁移到新机器**：插件数据（`autotest.sqlite3`，默认在 `<DSH profile>/autotest-data/`，见下）携带了三方库、用例、分析记录；启动时会自动对账——本地没有对应仓库克隆目录（`<workspace>/repos/<lib>`）的库，会清空 `last_commit` / `last_synced_at`，界面显示「未同步」，不会残留旧机器的拉取记录。仓库克隆目录不随 DB 迁移，首次「拉取仓库代码」会自动 clone。
+- **迁移到新机器**：业务数据（`autotest.sqlite3`，位置见下节「数据目录在哪」）携带了三方库、用例、分析记录；启动时会自动对账——本地没有对应仓库克隆目录（`<workspace>/repos/<lib>`）的库，会清空 `last_commit` / `last_synced_at`，界面显示「未同步」，不会残留旧机器的拉取记录。仓库克隆目录不随 DB 迁移，首次「拉取仓库代码」会自动 clone。
 - **多次扫描**：每次「拉取并分析 PR / 用例更新分析」都会生成一个新的扫描轮次（`round`，如 `R-<时间戳>-<随机数>`），旧轮次记录保留、按轮次分组展示，可「删除本轮」或「清空该库」。
 - **换仓库互不影响**：所有分析记录按三方库（`library_id`）隔离，切换/更换仓库只影响该库自己的记录。
 
@@ -122,12 +82,12 @@ SQLite → MySQL 一次性迁移（保留原 id，行数校验，可重复执行
 
 ```powershell
 # 前置：MySQL 已建库 autotest；settings 表里 db.mysqlUrl 已配置（或环境变量 AUTOTEST_MYSQL_URL）
-cd $env:USERPROFILE\.dsh\profiles\node_modules\dsh-autotest
+cd D:\code\HarmonyProject\260824\AutoTestAgent\autotest\dsh-autotest
 npx tsx scripts/migrate-sqlite-to-mysql.ts
 # 源库默认取数据目录里的 autotest.sqlite3（可用 AUTOTEST_SQLITE_DB 覆盖）；
 # 脚本会先做源库体检：库文件不存在或不是有效业务库时直接报错退出，不会"迁移 0 行却显示成功"
 # 成功后日志逐表打印行数校验结果，并在数据目录写入 .mysql-url 连接引导文件
-# 重启 DSH 即从 MySQL 读写（旧 SQLite 文件保留为备份）
+# 重启服务（npm start）即从 MySQL 读写（旧 SQLite 文件保留为备份）
 ```
 
 迁移覆盖 13 张表（三方库/用例/版本/任务/计划/执行/执行归档/设备/Prompt/模型/分析/链路事件/配置），多机共享时只需共享 MySQL 数据。
@@ -137,7 +97,7 @@ npx tsx scripts/migrate-sqlite-to-mysql.ts
 SQLite 本地库、`.mysql-url` 连接引导、`三方库测试表.xlsx` 都落在**数据目录**里，优先级：
 
 1. `AUTOTEST_DATA_DIR` 环境变量（自检 / CI / 想自己指定位置时用）；
-2. 默认 `<DSH profile>/autotest-data/`（如 `~/.dsh/profiles/web/autotest-data/`）——**插件包外**，`pnpm install` / 升级 / 重装都不会动它。
+2. 默认「安装根目录/autotest-data/」：源码直跑时是 `autotest/autotest-data/`，桌面端是应用数据目录；找不到安装根时退回 `$DSH_HOME/autotest/data`。**在代码目录之外**，升级 / 重装不会动它。
 
 > 早期版本把数据放在插件包内的 `node_modules/dsh-autotest/data/`，`pnpm install` 或升级会连库一起删掉。
 > 现在首次启动会**自动把旧目录整体搬过来**（库里数据、xlsx、`.mysql-url` 都搬），旧目录改名成
@@ -347,14 +307,14 @@ Tauri v2 外壳（~33MB，非 Electron）托管内置独立服务器：随包分
 
 ```
 ├── autotest/
-│   ├── dsh-autotest/     # 后端核心（双入口）：
-│   │                     #   lib/index.js      → DSH 插件（Cordis）
-│   │                     #   lib/standalone.js → 独立服务器（node lib/standalone.js）
+│   ├── dsh-autotest/     # 后端核心（独立服务器）：
+│   │                     #   lib/standalone.js → 服务器入口（node lib/standalone.js）
+│   │                     #   src/api|db|services → 路由 / SQLite+MySQL / 业务服务
 │   │                     #   dist/web          → 独立版前端产物
 │   │                     #   assets/env/       → R1-R4：14 个环境脚本资产（.ps1 + .sh 成对）
 │   │                     #   assets/presets/   → R2：按库类别的预设方案五件套
 │   │                     #   assets/三方库测试表.xlsx → R0：随包初始种子
-│   ├── web/              # 前端 React 18 + Vite（双构建：build:embed / build:standalone）
+│   ├── web/              # 前端 React 18 + Vite（单构建：build:standalone，ToolKnit 皮肤）
 │   ├── agent-tools/      # agent 接口层：CLI + MCP Server（39 条命令规格单一事实源，双端生成）
 │   ├── rules/            # B3：11 条开发纪律（octospec frontmatter + inject_when + _index.yaml）
 │   ├── desktop/          # 桌面端（Tauri v2）：Rust 壳托管独立服务器 + WebView
@@ -446,25 +406,25 @@ ws://127.0.0.1:3280/api/autotest/ws?token=<key>     # 浏览器 WS 不支持自�
 ← {"type":"task_event","taskId":123,"seq":4,"eventType":"trace","title":...,"at":...}
 ```
 
-鉴权复用 `enforceAuth`（认证开启时校验、回环豁免适用）；双频道同一事件按 (taskId,seq) 去重；Web 端 Tasks/Debug 页「WS 优先 + 轮询兜底」自动切换（连接状态页内有指示）。DSH 插件形态无 upgrade 事件，前端自动回退轮询。
+鉴权复用 `enforceAuth`（认证开启时校验、回环豁免适用）；双频道同一事件按 (taskId,seq) 去重；Web 端 Tasks/Debug 页「WS 优先 + 轮询兜底」自动切换（连接状态页内有指示）。
 
 详见 [autotest/README.md](autotest/README.md)：构建命令、数据库设计、里程碑状态、自检覆盖范围；架构问题与整改进展见 [docs/架构评审-2026-09-21.md](docs/架构评审-2026-09-21.md)。
 
 ## 发布新版本
 
 1. 改 `autotest/dsh-autotest/package.json` 的 `version`（必须与 tag 一致，CI 会校验）
-2. 本地重建并提交产物：`cd autotest && npm run build:plugin`（仓库同时提交了 `lib/`，git 直装路径依赖它；CI 会校验重建结果与提交一致）
+2. 本地重建并提交产物：`cd autotest && npm run build:standalone`（仓库同时提交了 `lib/` 与 `dist/web`，git 直装路径依赖它；CI 会校验重建结果与提交一致）
 3. 打 tag 推送：
 
 ```bash
-git tag v1.0.0-rc.1 && git push origin v1.0.0-rc.1   # GitHub Actions 自动构建 Release + tarball
+git tag v1.0.0-rc.1 && git push origin v1.0.0-rc.1   # GitHub Actions 自动构建 Release + 服务端 tarball
 ```
 
 发布前 CI 会依次跑：类型检查 → 数据层自检 → API 门禁自检 → 步骤契约自检 → `lib/` 产物一致性 → tag 与版本一致性。
 
-也可以直接安装 Release 产物：
+Release 产物是**服务端 tarball**（`dsh-autotest-<ver>.tgz`），可离线部署：
 
-```jsonc
-// ~/.dsh/profiles/web/package.json
-"dsh-autotest": "https://github.com/summer-hub/AutoTestAgent/releases/download/v1.0.0-rc.1/dsh-autotest-1.0.0-rc.1.tgz"
+```bash
+npm pack                    # 在 autotest/dsh-autotest 下执行
+# 解压后 npm install --omit=dev && node lib/standalone.js
 ```
