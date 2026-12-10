@@ -12,7 +12,7 @@ export function computeAccept(key) {
     return createHash('sha1').update(key + WS_GUID, 'utf8').digest('base64');
 }
 /** 从缓冲区解析一帧；字节不足返回 null（等更多数据）。协议违规抛错。 */
-export function parseFrame(buf) {
+export function parseFrame(buf, maxPayloadBytes = 64 * 1024) {
     if (buf.length < 2)
         return null;
     const b0 = buf[0];
@@ -38,6 +38,11 @@ export function parseFrame(buf) {
             throw new Error('帧长度超过安全整数范围');
         len = Number(big);
         offset += 8;
+    }
+    // 批次 6：单帧上限。旧实现没有上限：客户端声明一个超大长度后服务端会一直攒数据，
+    // 一个恶意连接就能把进程内存打爆。超限直接按协议错误关闭（1009 Message Too Big）。
+    if (len > maxPayloadBytes) {
+        throw Object.assign(new Error(`帧过大（${len} > ${maxPayloadBytes} 字节）`), { code: 'WS_TOO_LARGE' });
     }
     const maskKey = buf.subarray(offset, offset + 4);
     offset += 4;

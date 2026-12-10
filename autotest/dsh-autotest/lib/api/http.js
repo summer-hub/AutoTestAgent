@@ -14,6 +14,7 @@ import { decryptSecret, encryptSecret, sealSecretInput } from '../services/crypt
 import { httpDuration, httpRequests, renderMetrics } from '../services/metrics.js';
 import { logger } from '../services/logger.js';
 import { performance } from 'node:perf_hooks';
+import { randomUUID } from 'node:crypto';
 import { authEnabled, createApiKey, currentAuthContext, enforceAuth, listApiKeys, localBypassEnabled, revokeApiKey, } from '../services/auth.js';
 import { decideApproval, listApprovals, pendingApprovalCount, requireApproval } from '../services/approvals.js';
 import { verifySkillLock } from '../services/skillLock.js';
@@ -55,6 +56,7 @@ import { generateIssueReport, getReport, getReportByIssue, getReportMarkdown, li
 import { bindCaseScript, confirmBinding, listBindings, refreshBindingStatuses, unbindCaseScript } from '../services/scriptBinding.js';
 import { formatCaseNo, nextCaseSeq } from '../services/caseNumbering.js';
 import { isPrimaryWorker } from '../services/roles.js';
+import { cacheEpoch, bumpCacheEpoch } from '../services/cacheEpoch.js';
 import { acquireDeviceLease, releaseDeviceLease } from '../services/deviceLease.js';
 import { canConfirm, loadEntriesFromDisk, rebuildIndex, renderInjection, retrieve, saveEntry, wikiRoot, sediteFromQueue, } from '../services/knowledge.js';
 import { bindingTraceLine, deleteBinding, externalCmdAvailable, JSONRPC, listResolvedBindings, mcpInitializeResult, mcpTools, rpcError, rpcResult, STAGES, upsertBinding, } from '../services/agentBinding.js';
@@ -185,11 +187,14 @@ function requesterOf(auth) {
 }
 /** 读缓存 → 未命中执行并回填。 */
 async function withCache(key, fn) {
-    const hit = await cacheGet(key);
+    // 批次 6：key 带全局世代号 —— 任何 worker 的写操作都会 bump，
+    // 各 worker 最多 1 秒后换 key，读到新数据（不再有 TTL 长度的脏读窗口）。
+    const scoped = `e${await cacheEpoch()}:${key}`;
+    const hit = await cacheGet(scoped);
     if (hit !== undefined)
         return hit;
     const value = await fn();
-    await cacheSet(key, value);
+    await cacheSet(scoped, value);
     return value;
 }
 /**
@@ -204,6 +209,9 @@ function invalidateCaseCaches(opts = {}) {
         void cacheDel('lib');
         void cacheDel('libs');
     }
+    // 批次 6：多 worker 场景下，本进程 cacheDel 管不到别的 worker。
+    // bump 全局世代号 → 其它 worker 的读缓存 key 变化，最迟 1 秒后自然失效。
+    void bumpCacheEpoch();
 }
 /** 请求体上限：Excel 导入走 base64 JSON，正常远小于此；无上限时单个请求即可打爆内存。 */
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -355,6 +363,24 @@ function assertSafeModelBaseUrl(raw) {
 function errorStatus(e) {
     return e.statusCode ?? 500;
 }
+/**
+ * 错误响应的对外形状（批次 6）。
+ * 4xx：把可操作的说明原样回给调用方。
+ * 5xx：只回通用文案 + ref —— 内部异常文本（SQL、路径、内部标识）属于信息泄露面，
+ *      详情只进服务端日志，用户凭 ref 排查。
+ */
+export function httpErrorPayload(statusCode, e, ref = randomUUID().slice(0, 8)) {
+    if (statusCode >= 500) {
+        return {
+            error: 'Internal Server Error',
+            message: `服务器内部错误（ref=${ref}）：详情已写入服务端日志，可凭该编号排查`,
+            statusCode,
+            ref,
+        };
+    }
+    const detail = e?.message ?? String(e);
+    return { error: detail, message: detail, statusCode };
+}
 /** 组装 API 分发 handler（挂到 ctx.webServer） */
 export function makeApiHandler(llm) {
     defineRoutes(llm);
@@ -466,7 +492,14 @@ export function makeApiHandler(llm) {
         }
         catch (e) {
             statusCode = errorStatus(e);
-            send(res, statusCode, { error: statusCode >= 500 ? 'Internal Server Error' : e.message, message: e.message, statusCode: statusCode });
+            if (statusCode >= 500) {
+                const payload = httpErrorPayload(statusCode, e);
+                console.error(`[autotest] 5xx ref=${payload.ref} ${method} ${routeLabel} ::`, e);
+                send(res, statusCode, payload);
+            }
+            else {
+                send(res, statusCode, httpErrorPayload(statusCode, e));
+            }
         }
         finally {
             // 埋点出口：计数 + 延迟直方图（秒）+ json 日志模式的请求行（文本模式自动跳过）

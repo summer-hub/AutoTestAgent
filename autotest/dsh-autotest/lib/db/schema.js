@@ -1107,6 +1107,13 @@ CREATE TABLE IF NOT EXISTS rate_counters (
   window_start BIGINT NOT NULL,
   cnt INT NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 批次 6：缓存世代号。写操作 bump 一次，各 worker 的读缓存 key 带世代号 →
+-- 其它 worker 1 秒内自动失效重读，不再出现「改完仍看到旧数据」的 TTL 窗口。
+CREATE TABLE IF NOT EXISTS cache_epoch (
+  name VARCHAR(64) NOT NULL PRIMARY KEY,
+  v BIGINT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 `;
 /** 建表语句拆分（MySQL 不允许一条 query 跑多语句）。 */
 export function schemaStatements() {

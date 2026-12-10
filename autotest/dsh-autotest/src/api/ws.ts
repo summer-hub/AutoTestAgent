@@ -108,10 +108,16 @@ function handleMessage(conn: WsConn, text: string): void {
   send(conn, { type: 'error', message: `未知 action：${action || '(空)'}（合法：subscribe/unsubscribe/ping）` });
 }
 
+/** 批次 6：帧 / 消息大小上限（单帧 64KB、整条消息 256KB）。
+ *  WS 只传控制消息与任务事件，远小于此；没有上限时单个连接就能把进程内存打爆。 */
+export const MAX_WS_FRAME_BYTES = 64 * 1024;
+export const MAX_WS_MESSAGE_BYTES = 256 * 1024;
+
 /** 处理一个连接的数据流：解帧 → 分片累积 → 消息分发。 */
 function attachDataLoop(conn: WsConn, head: Buffer): void {
   let buf = head;
   const fragment: Buffer[] = [];
+  let fragmentBytes = 0;
   const onData = (chunk: Buffer): void => {
     conn.alive = true;
     buf = buf.length ? Buffer.concat([buf, chunk]) : chunk;
@@ -120,8 +126,9 @@ function attachDataLoop(conn: WsConn, head: Buffer): void {
       try {
         parsed = parseFrame(buf);
       } catch (e) {
-        // 协议错误（如未 mask）：1002 关闭
-        try { conn.socket.write(closeFrame(1002, (e as Error).message)); } catch { /* ignore */ }
+        // 协议错误（未 mask / 帧过大）：1002 关闭；超限用 1009（Message Too Big）
+        const code = (e as { code?: string }).code === 'WS_TOO_LARGE' ? 1009 : 1002;
+        try { conn.socket.write(closeFrame(code, (e as Error).message)); } catch { /* ignore */ }
         conn.socket.end();
         return;
       }
@@ -138,12 +145,20 @@ function attachDataLoop(conn: WsConn, head: Buffer): void {
         continue;
       }
       if (opcode === 10) continue; // pong：alive 已在入口置位
-      if (opcode === 1) fragment.length = 0; // 新文本帧（起点）
+      if (opcode === 1) { fragment.length = 0; fragmentBytes = 0; } // 新文本帧（起点）
       if (opcode === 0 || opcode === 1) {
         fragment.push(payload);
+        fragmentBytes += payload.length;
+        // 分片消息总量上限：单帧 64KB 但可以无限分片，同样会打爆内存
+        if (fragmentBytes > MAX_WS_MESSAGE_BYTES) {
+          try { conn.socket.write(closeFrame(1009, '消息过大')); } catch { /* ignore */ }
+          conn.socket.end();
+          return;
+        }
         if (!parsed.fin) continue; // 分片未完
         handleMessage(conn, Buffer.concat(fragment).toString('utf8'));
         fragment.length = 0;
+        fragmentBytes = 0;
         continue;
       }
       // 未知 opcode：忽略（宽容）

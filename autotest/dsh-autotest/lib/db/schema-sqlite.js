@@ -1063,6 +1063,13 @@ CREATE TABLE IF NOT EXISTS rate_counters (
   window_start INTEGER NOT NULL,
   cnt INTEGER NOT NULL DEFAULT 0
 );
+
+-- 批次 6：缓存世代号。写操作 bump 一次，各 worker 的读缓存 key 带世代号 →
+-- 其它 worker 1 秒内自动失效重读，不再出现"改完仍看到旧数据"的 TTL 窗口。
+CREATE TABLE IF NOT EXISTS cache_epoch (
+  name TEXT PRIMARY KEY,
+  v INTEGER NOT NULL DEFAULT 0
+);
 `;
 /** 建表语句拆分（better-sqlite3 exec 支持多语句，这里仍按分号拆便于逐条容错）。 */
 export function sqliteSchemaStatements() {

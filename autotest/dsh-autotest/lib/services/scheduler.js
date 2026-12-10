@@ -13,6 +13,7 @@ import { reconcileRepos } from './gitRepo.js';
 import { reapStaleRuns } from './reaper.js';
 import { purgeExpiredLocks } from './runtimeLock.js';
 import { purgeRateCounters } from './llmLimit.js';
+import { purgeAgentEvents, agentEventsRetentionDays } from './retention.js';
 const jobs = new Map();
 const backgroundJobs = [];
 const disposers = [];
@@ -92,6 +93,13 @@ export async function startScheduler() {
             .then((r) => { if (r.tasks > 0 || r.plans > 0)
             console.warn(`[autotest] 清理僵死运行态（空闲 > ${maxIdleMinutes} 分钟）：任务 ${r.tasks} / 计划 ${r.plans}`); })
             .catch((e) => console.warn('[autotest] 僵死运行态清理失败：', e.message));
+    }));
+    // 每天 03:40：清理超出保留期的模型调用事件（agent_events 只增不减会拖慢统计查询、撑大备份）
+    backgroundJobs.push(cron.schedule('40 3 * * *', () => {
+        purgeAgentEvents()
+            .then((n) => { if (n > 0)
+            console.log(`[autotest] 事件保留策略：清理 ${n} 条过期 agent_events（保留 ${agentEventsRetentionDays()} 天）`); })
+            .catch((e) => console.warn('[autotest] 事件保留清理失败：', e.message));
     }));
 }
 export function registerScheduledPlan(planId, cronExpr) {
