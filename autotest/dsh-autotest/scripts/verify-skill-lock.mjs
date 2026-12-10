@@ -24,24 +24,42 @@ const realRoot = skillsRoot();
 check(realRoot !== null, '解析到 skills 目录（仓库/独立版布局）', String(realRoot));
 const real = verifySkillLock();
 check(real.lockFile !== null, '锁文件存在', String(real.lockFile));
-check(real.checked > 0 && real.verified === real.checked, '全部技能 digest 一致', `verified=${real.verified}/${real.checked}`);
+check(real.checked > 0 && real.verified === real.checked, '全部纳管技能 digest 一致', `verified=${real.verified}/${real.checked}`);
 check(real.tampered.length === 0 && real.unlocked.length === 0 && real.missing.length === 0, '无 tampered/unlocked/missing',
   `tampered=${real.tampered.length} unlocked=${real.unlocked.length} missing=${real.missing.length}`);
+check(Array.isArray(real.extras), '★ 未纳管的本地技能归入 extras（不参与校验、不影响 CI）', `extras=${real.extras.length}`);
 check(real.enforce === false, '默认 skills.lockEnforce=false（告警不拦截）');
 
 // ---------- 临时副本工厂（篡改测试绝不碰真实 skills/） ----------
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'autotest-skilllock-'));
-const copyName = process.argv.includes('--copy') ? null : 'copy';
+
+/** 副本里复制的技能：只复制「纳管清单」里的（本地可能有上百 MB 的额外技能，复制它们既慢又没必要）。 */
+function managedNames(rootDir) {
+  try {
+    const lock = JSON.parse(fs.readFileSync(path.join(rootDir, 'skills-lock.json'), 'utf8'));
+    return Array.isArray(lock.managed) && lock.managed.length > 0 ? lock.managed : Object.keys(lock.skills ?? {});
+  } catch {
+    return [];
+  }
+}
+
 function makeCopy(name = 'copy') {
   const dest = path.join(tmpRoot, name);
-  fs.cpSync(realRoot, dest, { recursive: true });
+  fs.mkdirSync(dest, { recursive: true });
+  for (const f of ['skills-lock.json', 'skills.managed.json']) {
+    const src = path.join(realRoot, f);
+    if (fs.existsSync(src)) fs.copyFileSync(src, path.join(dest, f));
+  }
+  for (const n of managedNames(realRoot)) {
+    fs.cpSync(path.join(realRoot, n), path.join(dest, n), { recursive: true });
+  }
   return dest;
 }
 
 // ---------- 2. 篡改检出 ----------
 {
   const copy = makeCopy('tampered');
-  const victim = fs.readdirSync(copy).find((n) => fs.statSync(path.join(copy, n)).isDirectory());
+  const victim = managedNames(copy)[0];
   fs.appendFileSync(path.join(copy, victim, 'SKILL.md'), '\n<!-- tampered by self-check -->\n');
   process.env.AUTOTEST_SKILLS_DIR = copy;
   const r = verifySkillLock();
@@ -51,21 +69,25 @@ function makeCopy(name = 'copy') {
   check(r.tampered.includes(victim), '报告 tampered 列表包含该技能');
 }
 
-// ---------- 3. 新增未锁定 ----------
+// ---------- 3. 新增「未纳管」技能 → extras（不是 unlocked，不影响 CI 但 enforce 下不信任） ----------
 {
-  const copy = makeCopy('unlocked');
-  fs.mkdirSync(path.join(copy, 'evil-new-skill'), { recursive: true });
-  fs.writeFileSync(path.join(copy, 'evil-new-skill', 'SKILL.md'), '---\nname: evil-new-skill\ndescription: 未锁定新技能\n---\n# x\n');
+  const copy = makeCopy('extras');
+  fs.mkdirSync(path.join(copy, 'hmos-local-extra'), { recursive: true });
+  fs.writeFileSync(path.join(copy, 'hmos-local-extra', 'SKILL.md'), '---\nname: hmos-local-extra\ndescription: 本地额外技能\n---\n# x\n');
   process.env.AUTOTEST_SKILLS_DIR = copy;
   const r = verifySkillLock();
-  check(r.unlocked.includes('evil-new-skill'), '新增未锁定技能 → unlocked', r.unlocked.join(','));
-  check(r.skills.find((x) => x.name === 'evil-new-skill')?.status === 'unlocked', '该技能状态为 unlocked');
+  check(r.extras.includes('hmos-local-extra'), '★ 新增未纳管技能 → extras', r.extras.join(','));
+  check(r.unlocked.length === 0, '不会被误报成 unlocked（不再让 CI 因本地技能包变红）', r.unlocked.join(','));
+
+  setSetting('skills.lockEnforce', true);
+  check(isSkillTrusted('hmos-local-extra') === false, '★ enforce=true 时未纳管技能不信任（防 prompt 注入面绕过）');
+  setSetting('skills.lockEnforce', false);
 }
 
 // ---------- 4. 缺失检出 ----------
 {
   const copy = makeCopy('missing');
-  const victim = fs.readdirSync(copy).find((n) => fs.statSync(path.join(copy, n)).isDirectory());
+  const victim = managedNames(copy)[0];
   fs.rmSync(path.join(copy, victim), { recursive: true, force: true });
   process.env.AUTOTEST_SKILLS_DIR = copy;
   const r = verifySkillLock();
@@ -85,8 +107,9 @@ function makeCopy(name = 'copy') {
 // ---------- 6. isSkillTrusted（enforce 语义） ----------
 {
   const copy = makeCopy('enforce');
-  const victim = fs.readdirSync(copy).find((n) => fs.statSync(path.join(copy, n)).isDirectory());
-  const good = fs.readdirSync(copy).filter((n) => n !== victim && fs.statSync(path.join(copy, n)).isDirectory())[0];
+  const managed = managedNames(copy);
+  const victim = managed[0];
+  const good = managed[1];
   fs.appendFileSync(path.join(copy, victim, 'SKILL.md'), '\n<!-- tampered -->\n');
   process.env.AUTOTEST_SKILLS_DIR = copy;
 

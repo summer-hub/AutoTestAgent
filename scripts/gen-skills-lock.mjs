@@ -35,10 +35,37 @@ function walk(dir, base = dir, out = []) {
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
+// 纳管范围：只有 skills.managed.json 里列出的技能参与哈希校验。
+// 原因：skills/ 下可能同时存在本地安装的其它技能包（如一批 HarmonyOS dfx/arkui 技能），
+// 它们不是产品依赖，不该让 CI 报"未锁定"，也不该被当成供应链风险。
+const managedFile = join(skillsDir, 'skills.managed.json');
+let managed = null;
+if (existsSync(managedFile)) {
+  try {
+    const parsed = JSON.parse(readFileSync(managedFile, 'utf8'));
+    if (Array.isArray(parsed?.skills)) managed = parsed.skills.map(String);
+  } catch (e) {
+    console.error(`[skills-lock] skills.managed.json 解析失败：${e.message}`);
+    process.exit(1);
+  }
+}
+const dirs = readdirSync(skillsDir).filter((name) => statSync(join(skillsDir, name)).isDirectory()).sort();
+const target = managed ? dirs.filter((n) => managed.includes(n)) : dirs;
+if (managed) {
+  const missingDirs = managed.filter((n) => !dirs.includes(n));
+  if (missingDirs.length > 0) {
+    console.error(`[skills-lock] 纳管清单里的技能目录不存在：${missingDirs.join(', ')}`);
+    process.exit(1);
+  }
+  const extras = dirs.filter((n) => !managed.includes(n));
+  if (extras.length > 0) {
+    console.log(`[skills-lock] 纳管 ${target.length} 个；跳过 ${extras.length} 个未纳管的本地技能：${extras.join(', ')}`);
+  }
+}
+
 const skills = {};
-for (const name of readdirSync(skillsDir).sort()) {
+for (const name of target) {
   const dir = join(skillsDir, name);
-  if (!statSync(dir).isDirectory()) continue;
   const files = {};
   for (const rel of walk(dir)) {
     files[rel] = sha256(readFileSync(join(dir, rel)));
@@ -52,6 +79,7 @@ const lock = {
   version: 1,
   algorithm: 'sha256',
   generatedAt: new Date().toISOString(),
+  managed: managed ?? Object.keys(skills).sort(),
   skills,
 };
 

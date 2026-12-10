@@ -1,7 +1,14 @@
 {
   "version": 1,
   "algorithm": "sha256",
-  "generatedAt": "2026-10-12T16:33:12.916Z",
+  "generatedAt": "2026-12-10T15:15:39.203Z",
+  "managed": [
+    "ohos-case-to-hypium",
+    "ohos-demo-code-generator",
+    "ohos-demo-coverage-analyzer",
+    "ohos-demo-scenario-generator",
+    "ohos-library-testcase-pipeline"
+  ],
   "skills": {
     "ohos-case-to-hypium": {
       "digest": "721c519f2181f2bb77f77d232e0829c74b16e8d3e122e21659613079581fe8df",

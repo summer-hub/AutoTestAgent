@@ -16,6 +16,8 @@ export interface SkillLockReport {
     verified: number;
     tampered: string[];
     unlocked: string[];
+    /** skills/ 下存在但不在纳管清单里的本地技能（只提示，不参与校验） */
+    extras: string[];
     missing: string[];
     skills: SkillLockStatus[];
 }

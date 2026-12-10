@@ -1,0 +1,10 @@
+{
+  "_comment": "纳管技能清单：只有这些目录参与 skills-lock 的逐文件哈希校验；skills/ 下的其它目录视为「本地额外技能」，只提示不拦截（方案见 README 技能供应链一节）。新增产品依赖的技能时，把目录名加到这里并重跑 node scripts/gen-skills-lock.mjs。",
+  "skills": [
+    "ohos-case-to-hypium",
+    "ohos-demo-code-generator",
+    "ohos-demo-coverage-analyzer",
+    "ohos-demo-scenario-generator",
+    "ohos-library-testcase-pipeline"
+  ]
+}

@@ -41,6 +41,8 @@ export interface SkillLockReport {
   verified: number;
   tampered: string[];
   unlocked: string[];
+  /** skills/ 下存在但不在纳管清单里的本地技能（只提示，不参与校验） */
+  extras: string[];
   missing: string[];
   skills: SkillLockStatus[];
 }
@@ -105,12 +107,12 @@ export function verifySkillLock(): SkillLockReport {
   const enforce = getSetting<boolean>('skills.lockEnforce', false) === true;
   const root = skillsRoot();
   if (!root) {
-    return { root: null, lockFile: null, enforce, checked: 0, verified: 0, tampered: [], unlocked: [], missing: [], skills: [] };
+    return { root: null, lockFile: null, enforce, checked: 0, verified: 0, tampered: [], unlocked: [], extras: [], missing: [], skills: [] };
   }
   const lockPath = join(root, 'skills-lock.json');
   const report: SkillLockReport = {
     root, lockFile: existsSync(lockPath) ? lockPath : null, enforce,
-    checked: 0, verified: 0, tampered: [], unlocked: [], missing: [], skills: [],
+    checked: 0, verified: 0, tampered: [], unlocked: [], extras: [], missing: [], skills: [],
   };
 
   const lock: { skills?: Record<string, { digest: string; files?: Record<string, string> }> } = existsSync(lockPath)
@@ -119,16 +121,25 @@ export function verifySkillLock(): SkillLockReport {
       })()
     : {};
   const locked = lock.skills ?? {};
+  // 纳管范围：只有清单里的技能参与校验；其它目录归 extras（本地额外技能，不拦）。
+  // 既没有 lock.managed、也没有任何已锁条目（例如锁文件缺失）时 scopeEnforced=false，回到「全部 unlocked」语义。
+  const managedList = Array.isArray((lock as { managed?: string[] }).managed) && (lock as { managed?: string[] }).managed!.length > 0
+    ? (lock as { managed?: string[] }).managed!
+    : Object.keys(locked);
+  const scopeEnforced = managedList.length > 0;
+  const managed = new Set(managedList);
 
   for (const name of skillNames(root)) {
     const actual = hashDir(join(root, name));
     const expected = locked[name];
-    report.checked += 1;
     if (!expected) {
+      if (scopeEnforced && !managed.has(name)) { report.extras.push(name); continue; }
+      report.checked += 1;
       report.unlocked.push(name);
       report.skills.push({ name, status: 'unlocked', expectedDigest: '', actualDigest: actual?.digest ?? '', changedFiles: [] });
       continue;
     }
+    report.checked += 1;
     const changedFiles: string[] = [];
     const actualFiles = actual?.files ?? {};
     for (const [f, h] of Object.entries(expected.files ?? {})) {
@@ -154,6 +165,8 @@ export function verifySkillLock(): SkillLockReport {
 /** enforce 模式下判定技能是否可信任（verified 才放行）。 */
 export function isSkillTrusted(name: string): boolean {
   const report = verifySkillLock();
+  // 未纳管的本地额外技能不在锁里：enforce 时不信任（可能被注入），非 enforce 时放行
+  if (report.extras.includes(name)) return !report.enforce;
   const s = report.skills.find((x) => x.name === name);
   if (!s) return false;
   if (!report.enforce) return true; // 非 enforce：仅告警不拦截
