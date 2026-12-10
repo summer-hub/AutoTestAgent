@@ -6,21 +6,21 @@ tags: ["architecture", "dsh", "decoupling", "standalone"]
 priority: 95
 load_bearing: true
 inject_when:
-  paths: ["dsh-autotest/src/**", "dsh-autotest/scripts/**"]
+  paths: ["autotest-server/src/**", "autotest-server/scripts/**"]
   touches: ["architecture", "dsh", "import", "standalone", "desktop"]
 timestamp: 2026-10-13T00:00:00Z
 ---
 
 # DSH 解耦纪律
 
-平台三条链路（DSH 插件 / 独立服务器 / 桌面端）共用 `dsh-autotest/src`。
+平台三条链路（DSH 插件 / 独立服务器 / 桌面端）共用 `autotest-server/src`。
 独立版与桌面端**不安装 DSH**，因此除白名单外零 `@deepseek-ai/*` import。
 
 ## 白名单（仅这三个位置允许）
 
-- `dsh-autotest/src/index.ts` —— DSH 插件入口（Cordis apply）
-- `dsh-autotest/src/client/**` —— DSH GUI 浏览器侧插件（不随独立版分发）
-- `dsh-autotest/src/services/llmHarness.ts` —— `ctx.llm` 适配层（DSH 专属）
+- `autotest-server/src/index.ts` —— DSH 插件入口（Cordis apply）
+- `autotest-server/src/client/**` —— DSH GUI 浏览器侧插件（不随独立版分发）
+- `autotest-server/src/services/llmHarness.ts` —— `ctx.llm` 适配层（DSH 专属）
 
 ## 规则
 

@@ -6,7 +6,7 @@ tags: ["envkit", "script", "contract", "environment", "failure", "cross-platform
 priority: 84
 load_bearing: true
 inject_when:
-  paths: ["dsh-autotest/src/services/envkit/**", "dsh-autotest/assets/env/**", "dsh-autotest/scripts/verify-envkit.mjs"]
+  paths: ["autotest-server/src/services/envkit/**", "autotest-server/assets/env/**", "autotest-server/scripts/verify-envkit.mjs"]
   touches: ["envkit", "script", "contract", "environment", "failure", "build", "hdc", "ohpm"]
 timestamp: 2026-10-14T00:00:00Z
 ---

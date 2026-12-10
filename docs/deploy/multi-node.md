@@ -48,7 +48,7 @@ docker compose up -d      # MySQL + Redis，只监听 127.0.0.1
 # 1. 部署（与单机一致，见 README「快速开始」的独立版）
 npm ci
 npm run build
-$env:AUTOTEST_HOST="0.0.0.0"; $env:AUTOTEST_DB_MODE="mysql"; node dsh-autotest/lib/standalone.js
+$env:AUTOTEST_HOST="0.0.0.0"; $env:AUTOTEST_DB_MODE="mysql"; node autotest-server/lib/standalone.js
 
 # 2. 确认 MySQL 连接一致：系统配置 → db.mysqlUrl 填共享库地址
 #    或把同一个连接串写入 data/.mysql-url 后重启

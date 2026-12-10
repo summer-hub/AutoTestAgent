@@ -1,7 +1,7 @@
 // 命令规格表（单一事实源）：CLI help 树 / 参数解析 / MCP tools/list 全部由此生成。
 //
 // ⚠️ 加命令后必须跑 verify:agent-tools：每条规格的 method+path 会与
-//    dsh-autotest/src/api/http.ts 的真实路由表比对——API 演进后规格腐烂会被当场抓住。
+//    autotest-server/src/api/http.ts 的真实路由表比对——API 演进后规格腐烂会被当场抓住。
 //
 // 角色标注与平台 RBAC 对齐（服务端强制，本地预检只为减少无效往返）：
 //   GET=viewer · 写=operator · 系统配置/模型/Key 管理=admin（本集不含 admin 专属写操作）。

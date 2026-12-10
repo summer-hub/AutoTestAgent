@@ -6,7 +6,7 @@ tags: ["db", "transaction", "isolation", "sqlite", "mysql"]
 priority: 92
 load_bearing: true
 inject_when:
-  paths: ["dsh-autotest/src/db/**", "dsh-autotest/src/services/**"]
+  paths: ["autotest-server/src/db/**", "autotest-server/src/services/**"]
   touches: ["db", "transaction", "isolation", "sqlite", "mysql", "cache"]
 timestamp: 2026-10-13T00:00:00Z
 ---

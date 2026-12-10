@@ -5,7 +5,7 @@
 - **纯 Web 独立版**：`node lib/standalone.js` 起服务，浏览器直接访问（任何人、任何机器，只要 Node ≥ 20）；
 - **桌面端**：Tauri v2 外壳（Windows），内置随包分发的 Node + 独立服务器，双击即用。
 
-两条链路共用同一套后端源码（`autotest/dsh-autotest/src`），差异只在宿主：
+两条链路共用同一套后端源码（`autotest/autotest-server/src`），差异只在宿主：
 
 | | 纯 Web 独立版 | 桌面端 |
 |---|---|---|
@@ -25,14 +25,14 @@
 cd autotest
 npm run build:standalone
 # 产物：
-#   dsh-autotest/dist/web/   独立版前端（含 .gz 预压缩伴生文件）
-#   dsh-autotest/lib/        服务端编译产物（含 lib/standalone.js）
+#   autotest-server/dist/web/   独立版前端（含 .gz 预压缩伴生文件）
+#   autotest-server/lib/        服务端编译产物（含 lib/standalone.js）
 ```
 
 ### 2. 启动
 
 ```bash
-npm start                    # = cd dsh-autotest && node lib/standalone.js
+npm start                    # = cd autotest-server && node lib/standalone.js
 # 默认只监听 127.0.0.1:3280（对外需显式 AUTOTEST_HOST=0.0.0.0，且必须先开认证）
 # 打开 http://127.0.0.1:3280/
 ```
@@ -90,7 +90,7 @@ AUTOTEST_WORKERS=auto npm start        # 或显式 N
 **进程管理**（任选其一）：
 
 ```bash
-pm2 start dsh-autotest/lib/standalone.js --name autotest -i max   # pm2 集群模式亦可（此时 AUTOTEST_WORKERS=1）
+pm2 start autotest-server/lib/standalone.js --name autotest -i max   # pm2 集群模式亦可（此时 AUTOTEST_WORKERS=1）
 systemd / docker restart=always                                      # 或容器编排
 ```
 
@@ -111,7 +111,7 @@ node scripts/bench-standalone.mjs 2000 50 http://127.0.0.1:3280
 ```bash
 # 1. MySQL 建库 autotest；配置连接串（环境变量或启动后在系统配置里填 db.mysqlUrl）
 # 2. 执行迁移（保留原 id，行数校验，可重复执行）
-cd dsh-autotest && npx tsx scripts/migrate-sqlite-to-mysql.ts
+cd autotest-server && npx tsx scripts/migrate-sqlite-to-mysql.ts
 # 3. 重启服务，即从 MySQL 读写
 ```
 
@@ -146,7 +146,7 @@ cd autotest/desktop
 npm run dev          # tauri dev：编译 debug + 拉起服务器 + 开窗口
 ```
 
-开发模式服务器目录解析顺序：`AUTOTEST_SERVER_DIR` → exe 相对路径回溯（`target/debug` → 仓库 `dsh-autotest`），零配置直接跑。
+开发模式服务器目录解析顺序：`AUTOTEST_SERVER_DIR` → exe 相对路径回溯（`target/debug` → 仓库 `autotest-server`），零配置直接跑。
 
 ### 3. 构建发布包
 
@@ -256,7 +256,7 @@ node scripts/gen-skills-lock.mjs
 ### 6. 架构治理（P1-1）
 
 ```bash
-cd autotest/dsh-autotest && npm run verify:architecture
+cd autotest/autotest-server && npm run verify:architecture
 ```
 
 `autotest/architecture-policy.yaml` 固化六条约束（DSH 解耦白名单 / shared 仅类型 / web 隔离 / desktop 隔离 / 分层顺序 / 例外登记），CI 门禁执行，改规则需同步 YAML 与审计脚本（漂移即 FAIL）。

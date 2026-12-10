@@ -1,7 +1,7 @@
 // 构建独立版（纯 Web）前端：
 //  - base='/'                独立服务器站点根（非 DSH iframe 的 /autotest-web/ 前缀）
 //  - VITE_API_BASE=/api/autotest  同源直连独立服务器 API 前缀（同源闸门天然通过）
-//  - 产物输出到 dsh-autotest/dist/web，随独立服务器一起被服务
+//  - 产物输出到 autotest-server/dist/web，随独立服务器一起被服务
 //  - 构建后对文本资产生成 .gz 伴生文件：独立服务器运行期按 Accept-Encoding 直接零拷贝发出，
 //    不为每个请求付出压缩 CPU（高并发下省的是真金白银）
 import { fileURLToPath } from 'node:url';
@@ -11,7 +11,7 @@ import { gzipSync } from 'node:zlib';
 import { readdirSync, statSync, writeFileSync, readFileSync } from 'node:fs';
 
 const webRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = join(webRoot, '..', 'dsh-autotest', 'dist', 'web');
+const outDir = join(webRoot, '..', 'autotest-server', 'dist', 'web');
 // 与 static.ts 的 TEXT_MIME 保持一致（只压缩文本类）
 const GZIP_EXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.map']);
 

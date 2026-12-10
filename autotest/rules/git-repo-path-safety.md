@@ -6,7 +6,7 @@ tags: ["git", "repo", "path", "security", "hdc", "exec"]
 priority: 87
 load_bearing: true
 inject_when:
-  paths: ["dsh-autotest/src/services/gitRepo.ts", "dsh-autotest/src/services/hdc.ts", "dsh-autotest/src/services/executor.ts", "dsh-autotest/src/api/http.ts"]
+  paths: ["autotest-server/src/services/gitRepo.ts", "autotest-server/src/services/hdc.ts", "autotest-server/src/services/executor.ts", "autotest-server/src/api/http.ts"]
   touches: ["git", "repo", "path", "hdc", "exec", "clone", "pull"]
 timestamp: 2026-10-13T00:00:00Z
 ---

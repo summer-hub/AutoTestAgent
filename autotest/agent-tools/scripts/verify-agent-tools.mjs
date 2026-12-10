@@ -1,5 +1,5 @@
 // agent 接口层自检（verify:agent-tools）——三道闸门，全部离线可跑：
-//  ① 漂移检测：每条命令规格（dist/specs.mjs）的 method+path 必须在 dsh-autotest 真实路由表中
+//  ① 漂移检测：每条命令规格（dist/specs.mjs）的 method+path 必须在 autotest-server 真实路由表中
 //     （API 演进后规格腐烂会被当场抓住）。故意不进 agent 面的管理路由（models/prompts/settings 等）
 //     仅罗列不 FAIL——那是产品决策，不是漂移。
 //  ② CLI 端到端：进程内起真实 HTTP 服务（makeApiHandler），spawn dist/cli.mjs 打真实请求：
@@ -16,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const agentToolsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dshRoot = path.resolve(agentToolsRoot, '..', 'dsh-autotest');
+const dshRoot = path.resolve(agentToolsRoot, '..', 'autotest-server');
 const distCli = path.join(agentToolsRoot, 'dist', 'cli.mjs');
 const distMcp = path.join(agentToolsRoot, 'dist', 'mcp-server.mjs');
 const distSpecs = path.join(agentToolsRoot, 'dist', 'specs.mjs');

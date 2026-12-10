@@ -6,7 +6,7 @@ tags: ["security", "same-origin", "csrf", "http"]
 priority: 91
 load_bearing: true
 inject_when:
-  paths: ["dsh-autotest/src/api/**", "dsh-autotest/src/standalone.ts", "dsh-autotest/src/index.ts", "dsh-autotest/src/static.ts"]
+  paths: ["autotest-server/src/api/**", "autotest-server/src/standalone.ts", "autotest-server/src/index.ts", "autotest-server/src/static.ts"]
   touches: ["security", "same-origin", "csrf", "http", "cors"]
 timestamp: 2026-10-13T00:00:00Z
 ---

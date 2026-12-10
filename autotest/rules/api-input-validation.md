@@ -6,14 +6,14 @@ tags: ["api", "validation", "http", "input"]
 priority: 85
 load_bearing: true
 inject_when:
-  paths: ["dsh-autotest/src/api/**"]
+  paths: ["autotest-server/src/api/**"]
   touches: ["api", "validation", "http", "input", "route"]
 timestamp: 2026-10-13T00:00:00Z
 ---
 
 # API 入参校验纪律
 
-新增或修改 `dsh-autotest/src/api/http.ts` 路由时：
+新增或修改 `autotest-server/src/api/http.ts` 路由时：
 
 - **整数参数必须钳制**（`clampInt`，上下限都要给）：缺省值要先判空再回落
   （`Number(null)` 是 0，不判空会被夹成下限）；只设上限时 `?limit=-1` 在

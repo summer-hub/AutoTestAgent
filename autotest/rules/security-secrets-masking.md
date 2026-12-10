@@ -6,7 +6,7 @@ tags: ["security", "secrets", "masking", "encryption"]
 priority: 93
 load_bearing: true
 inject_when:
-  paths: ["dsh-autotest/src/api/**", "dsh-autotest/src/services/settings.ts", "dsh-autotest/src/services/crypto.ts", "dsh-autotest/src/services/secrets.ts"]
+  paths: ["autotest-server/src/api/**", "autotest-server/src/services/settings.ts", "autotest-server/src/services/crypto.ts", "autotest-server/src/services/secrets.ts"]
   touches: ["security", "secrets", "masking", "encryption", "api-key"]
 timestamp: 2026-10-13T00:00:00Z
 ---

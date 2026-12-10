@@ -4,7 +4,7 @@
   "version": "1.0.0-rc.1",
   "identifier": "com.autotest.platform",
   "build": {
-    "frontendDist": "../../dsh-autotest/dist/web",
+    "frontendDist": "../../autotest-server/dist/web",
     "beforeBuildCommand": ""
   },
   "app": {

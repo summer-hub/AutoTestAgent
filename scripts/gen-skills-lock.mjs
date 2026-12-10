@@ -2,7 +2,7 @@
 //
 // 背景：skills/ 下的 SKILL.md 会被 AI agent 直接读取并作为指令执行（prompt 注入面）。
 // 没有锁文件时，任何改动（有意升级或恶意篡改）都无痕。锁文件把每个技能的文件清单
-// 与逐文件 SHA-256 固化，服务端启动/查询时比对（见 dsh-autotest/src/services/skillLock.ts），
+// 与逐文件 SHA-256 固化，服务端启动/查询时比对（见 autotest-server/src/services/skillLock.ts），
 // 篡改可检出；skills.lockEnforce=true 时被篡改的技能拒绝加载。
 //
 // 用法（仓库根执行）：

@@ -11,7 +11,7 @@ rules:
     load_bearing: true
     tags: ["architecture", "dsh", "decoupling", "standalone"]
     inject_when:
-      paths: ["dsh-autotest/src/**", "dsh-autotest/scripts/**"]
+      paths: ["autotest-server/src/**", "autotest-server/scripts/**"]
       touches: ["architecture", "dsh", "import", "standalone", "desktop"]
   - id: security-secrets-masking
     title: "凭据保护纪律（脱敏出参 + 加密落库）"
@@ -20,7 +20,7 @@ rules:
     load_bearing: true
     tags: ["security", "secrets", "masking", "encryption"]
     inject_when:
-      paths: ["dsh-autotest/src/api/**", "dsh-autotest/src/services/settings.ts", "dsh-autotest/src/services/crypto.ts", "dsh-autotest/src/services/secrets.ts"]
+      paths: ["autotest-server/src/api/**", "autotest-server/src/services/settings.ts", "autotest-server/src/services/crypto.ts", "autotest-server/src/services/secrets.ts"]
       touches: ["security", "secrets", "masking", "encryption", "api-key"]
   - id: db-transaction-isolation
     title: "数据库事务纪律（SQLite 单连接并发）"
@@ -29,7 +29,7 @@ rules:
     load_bearing: true
     tags: ["db", "transaction", "isolation", "sqlite", "mysql"]
     inject_when:
-      paths: ["dsh-autotest/src/db/**", "dsh-autotest/src/services/**"]
+      paths: ["autotest-server/src/db/**", "autotest-server/src/services/**"]
       touches: ["db", "transaction", "isolation", "sqlite", "mysql", "cache"]
   - id: security-same-origin
     title: "同源闸门纪律（防跨站写入）"
@@ -38,7 +38,7 @@ rules:
     load_bearing: true
     tags: ["security", "same-origin", "csrf", "http"]
     inject_when:
-      paths: ["dsh-autotest/src/api/**", "dsh-autotest/src/standalone.ts", "dsh-autotest/src/index.ts", "dsh-autotest/src/static.ts"]
+      paths: ["autotest-server/src/api/**", "autotest-server/src/standalone.ts", "autotest-server/src/index.ts", "autotest-server/src/static.ts"]
       touches: ["security", "same-origin", "csrf", "http", "cors"]
   - id: arch-layering
     title: "分层顺序（db → services → api）"
@@ -47,7 +47,7 @@ rules:
     load_bearing: true
     tags: ["architecture", "layering", "db", "services", "api"]
     inject_when:
-      paths: ["dsh-autotest/src/db/**", "dsh-autotest/src/services/**", "dsh-autotest/src/api/**"]
+      paths: ["autotest-server/src/db/**", "autotest-server/src/services/**", "autotest-server/src/api/**"]
       touches: ["architecture", "layering", "db", "services", "api"]
   - id: windows-nodejs-pitfalls
     title: "Windows / Node 踩坑清单（本仓库真实事故）"
@@ -56,7 +56,7 @@ rules:
     load_bearing: true
     tags: ["windows", "nodejs", "build", "spawn", "import", "hash"]
     inject_when:
-      paths: ["**/scripts/**", "**/*.mjs", "dsh-autotest/scripts/**", "agent-tools/scripts/**", "desktop/scripts/**"]
+      paths: ["**/scripts/**", "**/*.mjs", "autotest-server/scripts/**", "agent-tools/scripts/**", "desktop/scripts/**"]
       touches: ["windows", "build", "spawn", "import", "hash", "esbuild", "tar", "path"]
   - id: arch-shared-types-only
     title: "shared 仅类型（前后端共享层纪律）"
@@ -74,7 +74,7 @@ rules:
     load_bearing: true
     tags: ["git", "repo", "path", "security", "hdc", "exec"]
     inject_when:
-      paths: ["dsh-autotest/src/services/gitRepo.ts", "dsh-autotest/src/services/hdc.ts", "dsh-autotest/src/services/executor.ts", "dsh-autotest/src/api/http.ts"]
+      paths: ["autotest-server/src/services/gitRepo.ts", "autotest-server/src/services/hdc.ts", "autotest-server/src/services/executor.ts", "autotest-server/src/api/http.ts"]
       touches: ["git", "repo", "path", "hdc", "exec", "clone", "pull"]
   - id: agent-tools-spec-contract
     title: "agent 接口层契约（命令规格单一事实源）"
@@ -83,7 +83,7 @@ rules:
     load_bearing: true
     tags: ["agent-tools", "cli", "mcp", "contract", "spec"]
     inject_when:
-      paths: ["agent-tools/**", "dsh-autotest/src/api/**"]
+      paths: ["agent-tools/**", "autotest-server/src/api/**"]
       touches: ["agent-tools", "cli", "mcp", "contract", "spec", "route"]
   - id: api-input-validation
     title: "API 入参校验纪律（http.ts 路由层）"
@@ -92,7 +92,7 @@ rules:
     load_bearing: true
     tags: ["api", "validation", "http", "input"]
     inject_when:
-      paths: ["dsh-autotest/src/api/**"]
+      paths: ["autotest-server/src/api/**"]
       touches: ["api", "validation", "http", "input", "route"]
   - id: env-script-contract
     title: "环境脚本契约纪律（envkit 新增/改脚本前必读）"
@@ -101,5 +101,5 @@ rules:
     load_bearing: true
     tags: ["envkit", "script", "contract", "environment", "failure", "cross-platform"]
     inject_when:
-      paths: ["dsh-autotest/src/services/envkit/**", "dsh-autotest/assets/env/**", "dsh-autotest/scripts/verify-envkit.mjs"]
+      paths: ["autotest-server/src/services/envkit/**", "autotest-server/assets/env/**", "autotest-server/scripts/verify-envkit.mjs"]
       touches: ["envkit", "script", "contract", "environment", "failure", "build", "hdc", "ohpm"]

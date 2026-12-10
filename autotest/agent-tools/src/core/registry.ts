@@ -3,7 +3,7 @@
 // 每条 CommandSpec 描述一条平台 API 的 agent 视图；CLI 的 help 树、参数解析、
 // MCP 的 tools/list inputSchema 全部由规格生成——加命令 = 加一条数据，不改代码。
 //
-// 防腐烂：verify:agent-tools 会把每条规格的 method+path 与 dsh-autotest 真实路由表
+// 防腐烂：verify:agent-tools 会把每条规格的 method+path 与 autotest-server 真实路由表
 // 逐一比对（API 演进后规格失效会被当场抓住），详见 scripts/verify-agent-tools.mjs。
 import { LocalValidationError } from './envelope.js';
 import { COMMANDS } from '../commands/index.js';

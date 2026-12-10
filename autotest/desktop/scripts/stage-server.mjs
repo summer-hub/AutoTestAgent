@@ -17,13 +17,13 @@ import { fileURLToPath } from 'node:url';
 
 const run = promisify(execFile);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const serverSrc = join(root, '..', 'dsh-autotest');
+const serverSrc = join(root, '..', 'autotest-server');
 const repoRoot = join(root, '..', '..');
 const skillsSrc = join(repoRoot, 'skills');
 const outDir = join(root, 'src-tauri', 'resources', 'server');
 const bundledNodeDir = join(root, '.tmp', 'node');
 
-// 运行时真正需要的依赖（dsh-autotest 的 dependencies 里混有 @types/* / tsx / typescript）
+// 运行时真正需要的依赖（autotest-server 的 dependencies 里混有 @types/* / tsx / typescript）
 const RUNTIME_DEPS = ['better-sqlite3', 'ioredis', 'mysql2', 'node-cron', 'xlsx'];
 
 await rm(outDir, { recursive: true, force: true });

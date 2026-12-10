@@ -38,12 +38,12 @@ fn main() {
                 Err(msg) => fail_and_exit(&handle, &msg),
             };
 
-            // 2. 定位内置服务器目录（resources/server，开发模式回退仓库内 dsh-autotest）
+            // 2. 定位内置服务器目录（resources/server，开发模式回退仓库内 autotest-server）
             let server_dir = match resolve_server_dir(&handle) {
                 Some(d) => d,
                 None => fail_and_exit(
                     &handle,
-                    "未找到内置服务器（lib/standalone.js）。请重新安装应用；开发模式可设 AUTOTEST_SERVER_DIR 指向 autotest/dsh-autotest 目录。",
+                    "未找到内置服务器（lib/standalone.js）。请重新安装应用；开发模式可设 AUTOTEST_SERVER_DIR 指向 autotest/autotest-server 目录。",
                 ),
             };
 
@@ -150,10 +150,10 @@ fn resolve_server_dir(handle: &AppHandle) -> Option<PathBuf> {
             return Some(cand);
         }
     }
-    // 3. 开发布局：target/{debug,release}/<exe> → ../../../../dsh-autotest
+    // 3. 开发布局：target/{debug,release}/<exe> → ../../../../autotest-server
     if let Ok(exe) = std::env::current_exe() {
         for up in ["..", "../..", "../../..", "../../../.."] {
-            let cand = exe.join(up).join("dsh-autotest");
+            let cand = exe.join(up).join("autotest-server");
             if is_server_dir(&cand) {
                 return Some(cand);
             }

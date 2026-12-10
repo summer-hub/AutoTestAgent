@@ -6,7 +6,7 @@ tags: ["windows", "nodejs", "build", "spawn", "import", "hash"]
 priority: 89
 load_bearing: true
 inject_when:
-  paths: ["**/scripts/**", "**/*.mjs", "dsh-autotest/scripts/**", "agent-tools/scripts/**", "desktop/scripts/**"]
+  paths: ["**/scripts/**", "**/*.mjs", "autotest-server/scripts/**", "agent-tools/scripts/**", "desktop/scripts/**"]
   touches: ["windows", "build", "spawn", "import", "hash", "esbuild", "tar", "path"]
 timestamp: 2026-10-13T00:00:00Z
 ---

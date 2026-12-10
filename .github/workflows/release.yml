@@ -25,14 +25,14 @@ jobs:
           cache: npm
           cache-dependency-path: |
             autotest/package-lock.json
-            autotest/dsh-autotest/package-lock.json
+            autotest/autotest-server/package-lock.json
 
       - name: Install workspace deps
         working-directory: autotest
         run: npm ci
 
       - name: Install plugin deps
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm ci
 
       # ---- 质量门禁：先卡住再打包，避免把类型错误/回归发出去 ----
@@ -42,91 +42,91 @@ jobs:
         run: npm run typecheck
 
       - name: Data layer self-check（事务隔离 / 归档列 / 密钥脱敏 / 运行态清理）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run build && npm run verify:data
 
       - name: Data dir self-check（落点迁出 node_modules / 旧数据迁移 / 失败退回）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:data-dir
 
       - name: API guard self-check（同源闸门 / 体积上限 / 入参校验 / 缓存一致性）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:api
 
       - name: Explorer rules self-check（候选判定 / 去重 / 控件分类 / 预算 / 覆盖率报告）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:explorer
 
       - name: Repo paths self-check（仓库地址拆分 / 子目录穿越防护 / 同仓共享克隆）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:repo-paths
 
       - name: Library sheet self-check（xlsx 解析 / 同步计划 / 幂等 / 不覆盖 Agent 字段）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:sheet
 
       - name: API extract self-check（导出链解析 / 定义提取 / 假覆盖防护）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:api-extract
 
       - name: Coverage matrix self-check（状态判定规则表 / 风险标记 / 导出）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:coverage
 
       - name: Demo scenario coverage self-check（场景清单×覆盖率报告解析 / 自洽核对 / 不静默给 0）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:demo-scenarios
 
       - name: Case plan self-check（适用性 / 数量模型 / 优先级 / 显式抽样）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:case-plan
 
       - name: Testability self-check（A/B/C/D 判定 / 补丁应用与回退 / 目录穿越防护）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:testability
 
       - name: Oracle self-check（oracle 校验 / 伪判据拦截 / 反假通过）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:oracle
 
       - name: Automation triage self-check（分流规则 / 阻塞类别 / 时长阈值 / 明确归属）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:automation
 
       - name: Script binding self-check（未映射即失败 / 空断言拦截 / 版本联动）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:binding
 
       - name: Task lane self-check（同库串行 / 抢占锁 / 排队与运行中取消 / 卸载 abort）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:task-lane
 
       - name: Task events self-check（seq 分配 / 并发追加不丢不重 / 快照与事件流一致）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:task-events
 
       - name: LLM fallback + token budget + rate limit self-check（重试换模型 / 预算 / Redis 全局计数）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:llm-fallback
 
       - name: Knowledge + agent binding self-check（无向量检索 / 生命周期 / 阶段契约 / MCP 工具）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:knowledge
 
       - name: Case link self-check（初版用例↔接口关联 / 矩阵看得见初版用例 / 人工确认不被覆盖）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:case-link
 
       - name: Hypium layout self-check（单工程多库 / 命名四方一致 / 成对 json / 骨架不被覆盖 / 旧布局迁移）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:hypium-layout
 
       - name: Oracle runtime self-check（需要装了 hypium 的 Python，缺失自动跳过）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm run verify:oracle-runtime
 
       - name: Step contract self-check（句式映射 / guardrail，无设备自动跳过真机组）
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: node scripts/verify-step-contract.mjs
 
       - name: Build standalone frontend + server
@@ -138,9 +138,9 @@ jobs:
       - name: Verify committed lib/ matches sources
         run: |
           # --ignore-cr-at-eol：本门禁管的是"产物是否陈旧"，不该被 CRLF/LF 差异误伤
-          if ! git diff --quiet --ignore-cr-at-eol -- autotest/dsh-autotest/lib; then
-            echo "::error::autotest/dsh-autotest/lib 与源码不一致。请在本地执行 'npm run build:standalone' 后一并提交产物。"
-            git --no-pager diff --stat --ignore-cr-at-eol -- autotest/dsh-autotest/lib
+          if ! git diff --quiet --ignore-cr-at-eol -- autotest/autotest-server/lib; then
+            echo "::error::autotest/autotest-server/lib 与源码不一致。请在本地执行 'npm run build:standalone' 后一并提交产物。"
+            git --no-pager diff --stat --ignore-cr-at-eol -- autotest/autotest-server/lib
             exit 1
           fi
           echo "lib/ 产物与源码一致"
@@ -148,7 +148,7 @@ jobs:
       # tag 与 package.json 版本必须对齐：否则会出现 tag 与 tgz 版本不一致的 Release
       - name: Verify tag matches package version
         run: |
-          PKG_VERSION=$(node -p "require('./autotest/dsh-autotest/package.json').version")
+          PKG_VERSION=$(node -p "require('./autotest/autotest-server/package.json').version")
           TAG_VERSION="${GITHUB_REF_NAME#v}"
           if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
             echo "::error::tag $GITHUB_REF_NAME 与 package.json 版本 $PKG_VERSION 不一致"
@@ -157,7 +157,7 @@ jobs:
           echo "版本一致：$PKG_VERSION"
 
       - name: Pack server tarball
-        working-directory: autotest/dsh-autotest
+        working-directory: autotest/autotest-server
         run: npm pack
 
       - name: Publish GitHub Release
@@ -170,7 +170,7 @@ jobs:
           case "$GITHUB_REF_NAME" in
             *-rc.*|*-alpha.*|*-beta.*) PRERELEASE_FLAG="--prerelease" ;;
           esac
-          gh release create "$GITHUB_REF_NAME" autotest/dsh-autotest/dsh-autotest-*.tgz \
+          gh release create "$GITHUB_REF_NAME" autotest/autotest-server/autotest-server-*.tgz \
             --repo "$GITHUB_REPOSITORY" \
-            --title "dsh-autotest $GITHUB_REF_NAME" \
+            --title "autotest-server $GITHUB_REF_NAME" \
             --generate-notes $PRERELEASE_FLAG

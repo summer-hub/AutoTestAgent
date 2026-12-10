@@ -56,7 +56,7 @@ npm run build      # 前端 + 内置服务器 + 安装包
 ### 从 DSH 插件版迁移
 
 - **数据不用搬**：独立版默认读同一份 `~/.dsh/autotest-data/autotest.sqlite3`，也可以 `AUTOTEST_DATA_DIR` 指过去。
-- **清理 host 侧残留**：老插件会在 DSH profile 里注册 `dsh-autotest` bundle，请从 `~/.dsh/profiles/<name>/package.json` 的 `dsh.profile.bundles` 里移除，再重装该 profile 依赖。
+- **清理 host 侧残留**：老插件会在 DSH profile 里注册 `autotest-server` bundle，请从 `~/.dsh/profiles/<name>/package.json` 的 `dsh.profile.bundles` 里移除，再重装该 profile 依赖。
 - **不要再找 `/autotest-web/`**：插件版的路由已删除，现在只有独立服务器（默认 `/`）与桌面端。
 
 ### 迁移环境 / 数据分析轮次说明
@@ -82,7 +82,7 @@ SQLite → MySQL 一次性迁移（保留原 id，行数校验，可重复执行
 
 ```powershell
 # 前置：MySQL 已建库 autotest；settings 表里 db.mysqlUrl 已配置（或环境变量 AUTOTEST_MYSQL_URL）
-cd D:\code\HarmonyProject\260824\AutoTestAgent\autotest\dsh-autotest
+cd D:\code\HarmonyProject\260824\AutoTestAgent\autotest\autotest-server
 npx tsx scripts/migrate-sqlite-to-mysql.ts
 # 源库默认取数据目录里的 autotest.sqlite3（可用 AUTOTEST_SQLITE_DB 覆盖）；
 # 脚本会先做源库体检：库文件不存在或不是有效业务库时直接报错退出，不会"迁移 0 行却显示成功"
@@ -99,7 +99,7 @@ SQLite 本地库、`.mysql-url` 连接引导、`三方库测试表.xlsx` 都落�
 1. `AUTOTEST_DATA_DIR` 环境变量（自检 / CI / 想自己指定位置时用）；
 2. 默认「安装根目录/autotest-data/」：源码直跑时是 `autotest/autotest-data/`，桌面端是应用数据目录；找不到安装根时退回 `$DSH_HOME/autotest/data`。**在代码目录之外**，升级 / 重装不会动它。
 
-> 早期版本把数据放在插件包内的 `node_modules/dsh-autotest/data/`，`pnpm install` 或升级会连库一起删掉。
+> 早期版本把数据放在插件包内的 `node_modules/autotest-server/data/`，`pnpm install` 或升级会连库一起删掉。
 > 现在首次启动会**自动把旧目录整体搬过来**（库里数据、xlsx、`.mysql-url` 都搬），旧目录改名成
 > `data.migrated-<时间戳>` 留底，不会删。搬不动（库被别的进程占着、目标不可写）时会继续用旧目录并在日志里说明，不会拿空库启动。
 
@@ -222,7 +222,7 @@ cp .env.example .env          # 改 MYSQL_ROOT_PASSWORD
 docker compose up -d          # 启动 MySQL 8 + Redis 7（只监听 127.0.0.1）
 ```
 
-之后用独立服务器启动（`npm start` 或 `node dsh-autotest/lib/standalone.js`），首次连接引导读 `data/.mysql-url`（迁移脚本自动写入）。防火墙只对外开放服务端口（默认 3280；对外部署务必先开访问认证），3306/6379 不对外。
+之后用独立服务器启动（`npm start` 或 `node autotest-server/lib/standalone.js`），首次连接引导读 `data/.mysql-url`（迁移脚本自动写入）。防火墙只对外开放服务端口（默认 3280；对外部署务必先开访问认证），3306/6379 不对外。
 
 ### 加固能力（阶段 2）
 
@@ -292,7 +292,7 @@ Tauri v2 外壳（~33MB，非 Electron）托管内置独立服务器：随包分
 
 ```
 ├── autotest/
-│   ├── dsh-autotest/     # 后端核心（独立服务器）：
+│   ├── autotest-server/     # 后端核心（独立服务器）：
 │   │                     #   lib/standalone.js → 服务器入口（node lib/standalone.js）
 │   │                     #   src/api|db|services → 路由 / SQLite+MySQL / 业务服务
 │   │                     #   dist/web          → 独立版前端产物
@@ -304,7 +304,7 @@ Tauri v2 外壳（~33MB，非 Electron）托管内置独立服务器：随包分
 │   ├── rules/            # B3：11 条开发纪律（octospec frontmatter + inject_when + _index.yaml）
 │   ├── desktop/          # 桌面端（Tauri v2）：Rust 壳托管独立服务器 + WebView
 │   └── shared/           # 前后端共享领域类型
-├── data/                 # 人维护的三方库测试表（源表；随包种子在 dsh-autotest/assets/）
+├── data/                 # 人维护的三方库测试表（源表；随包种子在 autotest-server/assets/）
 ├── docs/                 # 部署方案（deploy/）、独立版与桌面端手册、架构评审、
 │                         # 重构方案-环境与资源纵轴.md（R0-R4 设计与验收）
 ├── preview/              # 高保真交互原型与预览图
@@ -374,10 +374,10 @@ AUTOTEST_TOKEN=at_xxx node agent-tools/dist/cli.mjs plans.run 1             # �
 **规则注入**（B3，`rules/` 11 条开发纪律；编码时按触碰路径/主题注入 agent 上下文，而非事后 FAIL）：
 
 ```bash
-node scripts/inject-rules.mjs --paths dsh-autotest/src/db/connection.ts   # 按路径命中（glob）
+node scripts/inject-rules.mjs --paths autotest-server/src/db/connection.ts   # 按路径命中（glob）
 node scripts/inject-rules.mjs --touches transaction,secrets              # 按主题命中
 node scripts/inject-rules.mjs --from-git --budget 4000                   # 工作区变更（pre-commit 可用）
-node agent-tools/dist/cli.mjs rules.inject --paths dsh-autotest/src/api/http.ts   # agent 经 CLI/MCP 调用（服务端 GET /rules/inject）
+node agent-tools/dist/cli.mjs rules.inject --paths autotest-server/src/api/http.ts   # agent 经 CLI/MCP 调用（服务端 GET /rules/inject）
 node scripts/gen-rules-index.mjs --check                                # CI：索引与 rules/ 防漂移
 ```
 
@@ -397,7 +397,7 @@ ws://127.0.0.1:3280/api/autotest/ws?token=<key>     # 浏览器 WS 不支持自�
 
 ## 发布新版本
 
-1. 改 `autotest/dsh-autotest/package.json` 的 `version`（必须与 tag 一致，CI 会校验）
+1. 改 `autotest/autotest-server/package.json` 的 `version`（必须与 tag 一致，CI 会校验）
 2. 本地重建并提交产物：`cd autotest && npm run build:standalone`（仓库同时提交了 `lib/` 与 `dist/web`，git 直装路径依赖它；CI 会校验重建结果与提交一致）
 3. 打 tag 推送：
 
@@ -407,9 +407,9 @@ git tag v1.0.0-rc.1 && git push origin v1.0.0-rc.1   # GitHub Actions 自动构�
 
 发布前 CI 会依次跑：类型检查 → 数据层自检 → API 门禁自检 → 步骤契约自检 → `lib/` 产物一致性 → tag 与版本一致性。
 
-Release 产物是**服务端 tarball**（`dsh-autotest-<ver>.tgz`），可离线部署：
+Release 产物是**服务端 tarball**（`autotest-server-<ver>.tgz`），可离线部署：
 
 ```bash
-npm pack                    # 在 autotest/dsh-autotest 下执行
+npm pack                    # 在 autotest/autotest-server 下执行
 # 解压后 npm install --omit=dev && node lib/standalone.js
 ```

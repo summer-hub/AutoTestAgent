@@ -1,5 +1,5 @@
 # AutoTest 独立服务器镜像（A3 · 设计 §13.5）
-# 构建上下文 = autotest 仓库根（workspaces：web/shared/dsh-autotest + package-lock.json）：
+# 构建上下文 = autotest 仓库根（workspaces：web/shared/autotest-server + package-lock.json）：
 #   docker build -f deploy/Dockerfile -t autotest-server .
 FROM node:20-bookworm-slim AS build
 WORKDIR /app
@@ -8,10 +8,10 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY web/package.json web/package.json
 COPY shared/package.json shared/package.json
-COPY dsh-autotest/package.json dsh-autotest/package.json
+COPY autotest-server/package.json autotest-server/package.json
 RUN npm ci
 
-# 再拷源码构建：前端（dsh-autotest/dist/web，含 config.js）+ 服务端（dsh-autotest/lib）
+# 再拷源码构建：前端（autotest-server/dist/web，含 config.js）+ 服务端（autotest-server/lib）
 COPY . .
 RUN npm run build:standalone
 
@@ -24,10 +24,10 @@ ENV AUTOTEST_PORT=3280
 WORKDIR /app
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dsh-autotest/package.json ./dsh-autotest/package.json
-COPY --from=build /app/dsh-autotest/lib ./dsh-autotest/lib
-COPY --from=build /app/dsh-autotest/dist ./dsh-autotest/dist
-WORKDIR /app/dsh-autotest
+COPY --from=build /app/autotest-server/package.json ./autotest-server/package.json
+COPY --from=build /app/autotest-server/lib ./autotest-server/lib
+COPY --from=build /app/autotest-server/dist ./autotest-server/dist
+WORKDIR /app/autotest-server
 EXPOSE 3280
 
 # 探活用 /healthz（不碰 DB）；slim 镜像没有 curl/wget，用 node 自带 fetch

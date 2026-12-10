@@ -3,7 +3,7 @@
 > **2026-12 变更**：DSH 插件形态（Cordis 插件 + `/autotest-web/` iframe 嵌入 + client 插件）已整体移除。
 > 现在只有两条交付链路：**独立版 Web** 与 **Tauri 桌面端**，都不依赖 DeepSeek Harness。
 
-**两条交付链路共用同一套后端源码**（`dsh-autotest/src`）：
+**两条交付链路共用同一套后端源码**（`autotest-server/src`）：
 
 | 链路 | 入口 | 适用场景 |
 |---|---|---|
@@ -16,7 +16,7 @@
 
 ```
 ┌─ 纯 Web 独立版 ───────────────────────────────────────────────┐
-│  node dsh-autotest/lib/standalone.js                          │
+│  node autotest-server/lib/standalone.js                          │
 │   ├─ /api/autotest/*  业务 API（自带 node:http）               │
 │   ├─ /                前端 SPA（dist/web，.gz 预压缩）         │
 │   ├─ llmDirect         LLM 直连 models 表（OpenAI/Anthropic 双协议）│
@@ -36,7 +36,7 @@
 ## 快速开始（独立版）
 
 ```bash
-# 1. 构建前端（→ dsh-autotest/dist/web）与服务端（→ dsh-autotest/lib）
+# 1. 构建前端（→ autotest-server/dist/web）与服务端（→ autotest-server/lib）
 cd autotest && npm install && npm run build
 
 # 2. 起服务（默认 http://127.0.0.1:3280）
@@ -73,7 +73,7 @@ curl -X POST http://localhost:3280/api/autotest/devices/scan   # 2. 设备页「
 
 ```bash
 cd autotest && npm run build:standalone        # 先构建（前端 dist/web + 服务端 lib）
-cd dsh-autotest && npm pack                    # 产出 dsh-autotest-<version>.tgz
+cd autotest-server && npm pack                    # 产出 autotest-server-<version>.tgz
 ```
 
 解压后 `npm install --omit=dev && node lib/standalone.js` 即可起服务（Release 页面同样挂着这个 tarball）。
@@ -81,7 +81,7 @@ cd dsh-autotest && npm pack                    # 产出 dsh-autotest-<version>.t
 仓库已配好 GitHub Actions（打 `v*` tag 自动构建并发布 Release + tarball）。发布前会跑类型检查、37 套自检、`lib/` 产物一致性与 tag/版本一致性校验：
 
 ```bash
-# 先改 dsh-autotest/package.json 的 version，并 npm run build:standalone 提交产物，再打 tag
+# 先改 autotest-server/package.json 的 version，并 npm run build:standalone 提交产物，再打 tag
 git tag v1.0.0-rc.1 && git push origin v1.0.0-rc.1
 ```
 
@@ -89,7 +89,7 @@ git tag v1.0.0-rc.1 && git push origin v1.0.0-rc.1
 
 ```
 autotest/
-├── dsh-autotest/           # ★ 服务端（独立版 + 桌面端内置）
+├── autotest-server/           # ★ 服务端（独立版 + 桌面端内置）
 │   └── src/
 │       ├── standalone.ts   # node:http 入口：建表种子 / 路由挂载 / 调度器 / 启动清理 / 集群
 │       ├── static.ts       # / 静态资源 handler（dist/web + .gz 预压缩）
@@ -184,7 +184,7 @@ Redis 缓存与连接池已落地；分表路由层存在但未启用（当前 S
 - **成本与限流**：每次 LLM 调用按 `meta.taskId` 记账到 `agent_events`（成功/失败都带 tokens），单任务累计超过 `agent.maxTokensPerTask`（默认 300000，0=不限制）即中止后续模型调用；每分钟调用上限 `exec.llmRatePerMin` 在 Redis 可用时用 INCR 做**跨节点共享**的固定窗口计数（未配 Redis 退回进程内滑动窗口），计数只挂在 API 入口，任务内部的连环调用由 token 预算管。
 - **系统配置**：Settings 页读写 settings 表的配置键（工作区/单任务用例上限/LLM 温度与超时/计划抽样/Redis 与缓存 TTL/遍历参数/MySQL 连接串），保存立即生效。**敏感键（MySQL/Redis 连接串）出参只回传打码值**，且掩码原样回传会被识别为"不改动"，不会覆盖真实凭据。
 - **缓存与连接池**：内存 LRU（配置 `data.redisUrl` + `data.redisCache` 后自动切 Redis），写路径在**写库成功之后**按前缀失效（含单条用例键）；MySQL 连接池；`repository.ts` 的 `library_id % 16` 分表路由层**已预留但未启用**（`caseTableFor()` 恒返回 `cases`），压测脚本 `node scripts/stress.mjs` 用于冷/热缓存对比。
-- **前端插件化（步骤 2）**：`dsh-autotest` 增加 client 半边（`dsh.client.platform: web` + `./client` 导出），浏览器侧 DOM 注入侧边栏入口 + 主区 iframe（挂 `/autotest-web/`）。**嵌入布局为「左侧导航 + 右侧内容」**：左侧 176px 导航按分组竖排 11 个入口（可手动收起为 56px 图标轨道，状态记在 localStorage；窗口窄于 560px 时自动收起并隐藏折叠按钮），右侧顶部是「分组 / 当前页」面包屑、下方是页面详情。模型管理直接复用 DSH 设置（设置 → 模型）。
+- **前端插件化（步骤 2）**：`autotest-server` 增加 client 半边（`dsh.client.platform: web` + `./client` 导出），浏览器侧 DOM 注入侧边栏入口 + 主区 iframe（挂 `/autotest-web/`）。**嵌入布局为「左侧导航 + 右侧内容」**：左侧 176px 导航按分组竖排 11 个入口（可手动收起为 56px 图标轨道，状态记在 localStorage；窗口窄于 560px 时自动收起并隐藏折叠按钮），右侧顶部是「分组 / 当前页」面包屑、下方是页面详情。模型管理直接复用 DSH 设置（设置 → 模型）。
 
 ## 自检（提交前 / CI 门禁）
 
@@ -251,4 +251,4 @@ node scripts/browser-test/ui-walk.mjs --base http://127.0.0.1:3280 --out .test-r
 
 ## 环境
 
-Node ≥ 20 · 开发期 SQLite（`dsh-autotest/data/autotest.sqlite3`，自动建表 + 种子）；生产 MySQL 8 + Redis（切换点：`db.mysqlUrl` 配置项 + `repository.ts` 分表路由层，分表本身尚未启用）。真实执行依赖系统 git CLI 与在线真机（hdc + Python/xdevice）；两者缺失时计划直接失败并写明原因，**不会回退模拟**。
+Node ≥ 20 · 开发期 SQLite（`autotest-server/data/autotest.sqlite3`，自动建表 + 种子）；生产 MySQL 8 + Redis（切换点：`db.mysqlUrl` 配置项 + `repository.ts` 分表路由层，分表本身尚未启用）。真实执行依赖系统 git CLI 与在线真机（hdc + Python/xdevice）；两者缺失时计划直接失败并写明原因，**不会回退模拟**。

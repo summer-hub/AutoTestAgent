@@ -12,7 +12,7 @@ server {
     server_name autotest.example.com;
 
     # 前端产物（autotest 仓库执行 npm run build:standalone 后生成）
-    root /opt/autotest/dsh-autotest/dist/web;
+    root /opt/autotest/autotest-server/dist/web;
     index index.html;
 
     # 部署期可编辑的 runtime config：改 apiBase/wsBase 即生效，不需要 no-cache 之外的任何缓存策略

@@ -2,23 +2,23 @@
 // 服务端路由版（远程 agent 用）见 GET /rules/inject；本脚本直接读 rules/ 目录。
 //
 // 用法（autotest/ 下执行）：
-//   node scripts/inject-rules.mjs --paths dsh-autotest/src/db/connection.ts
+//   node scripts/inject-rules.mjs --paths autotest-server/src/db/connection.ts
 //   node scripts/inject-rules.mjs --touches transaction,secrets
 //   node scripts/inject-rules.mjs --from-git            # 工作区变更（vs HEAD）
 //   node scripts/inject-rules.mjs --from-git-staged     # 暂存区变更（pre-commit 用）
 //   node scripts/inject-rules.mjs --from-git --budget 4000 --format json
 //
-// 前置：dsh-autotest 已构建（npm run build:lib）——注入逻辑复用 lib/services/rules.js。
+// 前置：autotest-server 已构建（npm run build:lib）——注入逻辑复用 lib/services/rules.js。
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const libRules = path.join(root, 'dsh-autotest', 'lib', 'services', 'rules.js');
+const libRules = path.join(root, 'autotest-server', 'lib', 'services', 'rules.js');
 
 if (!fs.existsSync(libRules)) {
-  console.error('[inject-rules] 缺少 lib/services/rules.js——请先 cd dsh-autotest && npm run build:lib');
+  console.error('[inject-rules] 缺少 lib/services/rules.js——请先 cd autotest-server && npm run build:lib');
   process.exit(1);
 }
 

@@ -6,14 +6,14 @@ tags: ["architecture", "layering", "db", "services", "api"]
 priority: 90
 load_bearing: true
 inject_when:
-  paths: ["dsh-autotest/src/db/**", "dsh-autotest/src/services/**", "dsh-autotest/src/api/**"]
+  paths: ["autotest-server/src/db/**", "autotest-server/src/services/**", "autotest-server/src/api/**"]
   touches: ["architecture", "layering", "db", "services", "api"]
 timestamp: 2026-10-13T00:00:00Z
 ---
 
 # 分层顺序
 
-`dsh-autotest/src` 内部分三层：`db/`（连接/ schema / 门面）→ `services/`（业务）→
+`autotest-server/src` 内部分三层：`db/`（连接/ schema / 门面）→ `services/`（业务）→
 `api/`（HTTP 路由）。入口文件（`index.ts` / `standalone.ts` / `static.ts`）可跨层组合。
 
 ## 规则

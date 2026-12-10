@@ -6,7 +6,7 @@ tags: ["agent-tools", "cli", "mcp", "contract", "spec"]
 priority: 86
 load_bearing: true
 inject_when:
-  paths: ["agent-tools/**", "dsh-autotest/src/api/**"]
+  paths: ["agent-tools/**", "autotest-server/src/api/**"]
   touches: ["agent-tools", "cli", "mcp", "contract", "spec", "route"]
 timestamp: 2026-10-13T00:00:00Z
 ---
@@ -18,7 +18,7 @@ timestamp: 2026-10-13T00:00:00Z
 
 ## 规则
 
-- 每条规格的 `method + path` 必须在 `dsh-autotest/src/api/http.ts` 真实路由
+- 每条规格的 `method + path` 必须在 `autotest-server/src/api/http.ts` 真实路由
   表中存在——`verify:agent-tools` 漂移检测会抓（API 演进后规格腐烂）；
 - **嵌套 body 用 `bodyPaths`**：服务端读嵌套结构时（如 `plans.create` 的
   `scope.libraryIds`），平铺会**静默丢参**——必须显式映射；
