@@ -541,6 +541,21 @@ export async function ensureReady() {
                         }
                     }
                     catch { /* 幂等：索引已是新形态 / 表尚未建好时忽略 */ }
+                    // 执行列表索引（批次 7）：老库补 idx_executions_library（新库由 schema 直接建）。
+                    // 列表按 library_id 过滤 + id 倒序翻页，没有它大库会全表扫。
+                    try {
+                        if (dbMode() === 'sqlite') {
+                            await query('CREATE INDEX IF NOT EXISTS idx_executions_library ON executions(library_id)', []);
+                        }
+                        else {
+                            const idxRows = await query(`SELECT COUNT(*) AS n FROM information_schema.statistics
+          WHERE table_schema = DATABASE() AND table_name = 'executions' AND index_name = 'idx_executions_library'`, []);
+                            if (Number(idxRows[0]?.n ?? 0) === 0) {
+                                await query('CREATE INDEX idx_executions_library ON executions(library_id)', []);
+                            }
+                        }
+                    }
+                    catch { /* 幂等：已存在或表尚未建好时忽略 */ }
                 }
                 const { loadSettings } = await import('../services/settings.js');
                 await loadSettings();

@@ -66,11 +66,37 @@ const after2 = await tags();
 check(after2.length === 3, '三个事务的写入全部落库（无互相覆盖）', `rows=${JSON.stringify(after2)}`);
 
 // ---------- 3. 归档列对齐 ----------
+// 批次 7：人工队列未处理的用例必须进「执行器跳过名单」
+console.log('\n— 人工队列 → 执行器跳过 —');
+{
+  const { listOpenQueueCaseIds } = await import('../lib/services/humanQueue.js');
+  const t = now();
+  await db.prepare(`INSERT INTO human_queue (library_id, case_id, stage, reason, question, payload_json, status, resolution, resolved_by, resolved_at, created_at, updated_at)
+    VALUES (1, 900001, 'oracle_missing', '缺可校验断言', '补一条判据', '{}', 'open', '', '', NULL, ?, ?)`).run(t, t);
+  await db.prepare(`INSERT INTO human_queue (library_id, case_id, stage, reason, question, payload_json, status, resolution, resolved_by, resolved_at, created_at, updated_at)
+    VALUES (1, 900002, 'oracle_missing', '已处理过', '补一条判据', '{}', 'resolved', '已补', 'tester', ?, ?, ?)`).run(t, t, t);
+  const blocked = await listOpenQueueCaseIds([900001, 900002, 900003]);
+  check(blocked.has(900001) && !blocked.has(900002) && !blocked.has(900003),
+    '★ 只有 open 状态的队列条目进入跳过名单（resolved 可继续执行）', [...blocked].join(','));
+  const empty = await listOpenQueueCaseIds([]);
+  check(empty.size === 0, '空输入不查库、返回空集合');
+  await db.prepare('DELETE FROM human_queue WHERE case_id IN (900001, 900002)').run();
+}
+
 console.log('\n— 归档链路 —');
 const cols = async (t) => (await db.prepare(`PRAGMA table_info(${t})`).all()).map((c) => c.name);
 const execCols = await cols('executions');
 const archCols = await cols('executions_archive');
 const missing = execCols.filter((c) => !archCols.includes(c));
+// 批次 7：执行列表按库翻页依赖 idx_executions_library（老库要能自动补）
+{
+  const idx = await db.prepare(`PRAGMA index_list(executions)`).all();
+  check(idx.some((r) => r.name === 'idx_executions_library'), '★ executions 有 library_id 索引（大库翻页不全表扫）',
+    idx.map((r) => r.name).join(','));
+  // 注：不在此处跑 EXPLAIN QUERY PLAN —— db 门面把非 SELECT/PRAGMA 的语句当写路径处理，
+  // 拿不到计划行；索引存在性已足以防"漏建索引"回归（老库迁移另有 startup 自检）。
+}
+
 check(missing.length === 0, 'executions_archive 覆盖 executions 的全部列', missing.length ? `缺失: ${missing.join(',')}` : '');
 
 // 真跑一次归档：插一条 1 年前的执行记录，归档后应迁移成功而不是抛错

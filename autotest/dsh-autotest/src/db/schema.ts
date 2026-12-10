@@ -345,6 +345,8 @@ CREATE TABLE IF NOT EXISTS executions (
 CREATE INDEX idx_executions_plan ON executions(plan_id);
 CREATE INDEX idx_executions_case ON executions(case_id);
 CREATE INDEX idx_executions_status ON executions(status);
+-- 批次 7：执行列表按库过滤 + id 倒序翻页，缺这个索引会全表扫
+CREATE INDEX idx_executions_library ON executions(library_id);
 CREATE INDEX idx_executions_baseline ON executions(baseline_id);
 CREATE INDEX idx_executions_run ON executions(test_run_id);
 

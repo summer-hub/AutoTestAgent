@@ -1215,7 +1215,10 @@ function defineRoutes(llm: LlmCall): void {
     return e;
   });
 
-  route('POST', '/knowledge/confirm', async ({ body }) => {
+  // 知识确认（批次 7 收紧）：
+  //  - 只能 admin 决策：人工确认是信任决定，operator 不该能自己确认自己产出的经验；
+  //  - 确认人来自鉴权上下文（不再匿名），写进响应并打日志，便于追溯谁背的书。
+  route('POST', '/knowledge/confirm', async ({ body, auth }) => {
     const b = (body ?? {}) as { id?: string };
     const { entries } = loadEntriesFromDisk();
     const e = entries.find((x) => x.id === b.id);
@@ -1224,20 +1227,33 @@ function defineRoutes(llm: LlmCall): void {
     const can = canConfirm(e);
     if (!can.ok) throw Object.assign(new Error(can.reason), { statusCode: 400 });
     const saved = await saveEntry({ ...e, status: 'human_confirmed' });
-    console.log(`[autotest] 知识条目确认 ${saved.id}：${saved.title}`);
-    return saved;
-  });
+    const confirmedBy = auth ? (auth.keyId ? `key#${auth.keyId}` : `via:${auth.via ?? 'unknown'}`) : 'web';
+    console.log(`[autotest] 知识条目确认 ${saved.id}：${saved.title}（by ${confirmedBy}）`);
+    return { ...saved, confirmedBy };
+  }, { role: 'admin' });
 
-  route('POST', '/knowledge/status', async ({ body }) => {
+  route('POST', '/knowledge/status', async ({ body, auth }) => {
     const b = (body ?? {}) as { id?: string; status?: KnowledgeStatus };
+    const wanted = String(b.status);
+    if (!['ai_draft', 'human_confirmed', 'rejected', 'deprecated'].includes(wanted)) {
+      throw Object.assign(new Error(`非法的知识状态：${wanted}`), { statusCode: 400 });
+    }
+    // 批次 7：不允许从状态接口直接跳到 human_confirmed —— 那会绕过"必须有证据"的确认闸门。
+    // 人工确认一律走 POST /knowledge/confirm（带 evidence 校验 + 记录确认人）。
+    if (wanted === 'human_confirmed') {
+      throw Object.assign(
+        new Error('人工确认请走 POST /knowledge/confirm（需要证据校验）：状态接口只用于 ai_draft / rejected / deprecated'),
+        { statusCode: 400 },
+      );
+    }
     const { entries } = loadEntriesFromDisk();
     const e = entries.find((x) => x.id === b.id);
     if (!e) throw Object.assign(new Error('知识条目不存在'), { statusCode: 404 });
-    if (!['ai_draft', 'human_confirmed', 'rejected', 'deprecated'].includes(String(b.status))) {
-      throw Object.assign(new Error(`非法的知识状态：${String(b.status)}`), { statusCode: 400 });
-    }
-    return await saveEntry({ ...e, status: b.status as KnowledgeStatus });
-  });
+    const saved = await saveEntry({ ...e, status: wanted as KnowledgeStatus });
+    const by = auth ? (auth.keyId ? `key#${auth.keyId}` : `via:${auth.via ?? 'unknown'}`) : 'web';
+    console.log(`[autotest] 知识条目状态变更 ${saved.id} → ${wanted}（by ${by}）`);
+    return saved;
+  }, { role: 'admin' });
 
   route('POST', '/knowledge/rebuild', async () => {
     const r = await rebuildIndex();
@@ -2957,7 +2973,12 @@ function defineRoutes(llm: LlmCall): void {
     if (cursor) conds.push('e.id < @cursor');
     const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
     const rows = await getDb().prepare(
-      `SELECT e.*, c.case_no, c.name AS case_name, l.name AS library_name, d.serial AS device_serial
+      // 批次 7：列表只取 mapExecution 用到的列（`e.*` 会把 steps/thinking/logs/actual_json
+      // 这些大字段全捞出来，大库翻页时单页能到几百 KB；详情接口仍取全量）
+      `SELECT e.id, e.plan_id, e.case_id, e.library_id, e.device_id, e.status, e.steps, e.thinking, e.logs,
+              e.test_run_id, e.run_item_id, e.baseline_id, e.case_version, e.library_version, e.commit_sha,
+              e.actual_json, e.started_at, e.finished_at,
+              c.case_no, c.name AS case_name, l.name AS library_name, d.serial AS device_serial
        FROM executions e
        LEFT JOIN cases c ON c.id = e.case_id
        LEFT JOIN libraries l ON l.id = e.library_id

@@ -16,6 +16,7 @@ import { ensureHypiumProject, hypiumProjectDir, hypiumCaseScriptPath, caseClassN
 import { detectPython, runHypiumModule, probePythons, describePythonProbe } from './hypiumRunner.js';
 import { recordScriptRun } from './scriptBinding.js';
 import { acquireDeviceLease, releaseDeviceLeaseByOwner } from './deviceLease.js';
+import { listOpenQueueCaseIds } from './humanQueue.js';
 import { detectFalsePass } from './oracle.js';
 import { nextRunNo, resolveBaselineForRun, getBaselineDetail, type BaselineDetail } from './baseline.js';
 import { recordRunItemAssets } from './scenarioAssets.js';
@@ -348,13 +349,37 @@ async function runPlanOnce(planId: number, plan: PlanRow, t: string): Promise<vo
     thinking, logs, started_at, finished_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
 
+  // 人工队列未处理的用例：执行器不跑（否则「进队 = 待人工」形同虚设），逐条记 skipped 并写明原因。
+  const openQueueCaseIds = await listOpenQueueCaseIds([...groups.values()].flat().map((i) => i.row.id));
+
   let cancelledByUser = false;
   for (const [libName, items] of groups) {
     if (await isCancelRequested()) { cancelledByUser = true; break; }
     const libId = items[0].row.library_id;
     const ctx = runItems.get(libId);
-    const boundItems = items.filter((i) => i.scriptPath !== null);
-    for (const item of items.filter((i) => i.scriptPath === null)) {
+    const queuedItems = items.filter((i) => openQueueCaseIds.has(i.row.id));
+    const runnableItems = items.filter((i) => !openQueueCaseIds.has(i.row.id));
+    const boundItems = runnableItems.filter((i) => i.scriptPath !== null);
+
+    for (const item of queuedItems) {
+      done++;
+      skipped++;
+      const meta = await caseMeta(item.row.id);
+      const reason = '在人工队列中未处理（先处理待确认项再重跑）';
+      await insExec.run(
+        planId, item.row.id, item.row.library_id, deviceId, 'skipped',
+        JSON.stringify([{ seq: 1, desc: '人工队列未处理，跳过执行', status: 'skipped', durationMs: 0 }]),
+        planTraceId,
+        testRunId, ctx?.itemId ?? null, ctx?.baselineId ?? null, meta.version, meta.snapshotJson,
+        ctx?.libraryVersion ?? '', ctx?.commitSha ?? '',
+        buildActualJson(ctx, meta.version, 'skipped', reason, [{ seq: 1, desc: reason, status: 'skipped' }], t, now()),
+        reason,
+        `[${t}] 设备 ${deviceSerial} · 用例 ${item.row.case_no} 跳过（人工队列未处理）`, t, now(),
+      );
+      await setProgress(2 + (done / total) * 95, `${done}/${total} · ${item.row.case_no} 跳过（人工队列未处理）`);
+    }
+
+    for (const item of runnableItems.filter((i) => i.scriptPath === null)) {
       done++;
       skipped++;
       const meta = await caseMeta(item.row.id);

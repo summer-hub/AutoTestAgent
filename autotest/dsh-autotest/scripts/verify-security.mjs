@@ -177,6 +177,29 @@ setSetting('exec.autoApprove', true);
   check(readOutside.status === 400, '★ 从数据目录之外读表 → 400', `status=${readOutside.status}`);
 }
 
-server.close();
+// ---------- 5. 知识确认的越权校验（批次 7） ----------
+console.log('\n— 知识确认权限 —');
+{
+  // 认证已在第 2 节开启：admin/operator 两把 Key 都在
+  // 带代理头 → 不享受回环免 Key 豁免，等价于"外部未认证请求"
+  const noKey = await raw('POST', '/knowledge/confirm', { headers: PROXY, body: { id: 'x' } });
+  check(noKey.status === 401, '未认证确认知识 → 401（经代理由外部进入）', `status=${noKey.status}`);
+
+  const op = await raw('POST', '/knowledge/confirm', { headers: bearer(opKey), body: { id: 'x' } });
+  check(op.status === 403, '★ operator 不能确认知识（人工确认是 admin 的信任决定）', `status=${op.status}`);
+
+  const admin = await raw('POST', '/knowledge/confirm', { headers: bearer(adminKey), body: { id: 'no-such-entry' } });
+  check(admin.status === 404, 'admin 可进入确认逻辑（条目不存在 → 404，而不是 403）', `status=${admin.status}`);
+
+  // 状态接口不能直接跳到 human_confirmed（否则绕过"必须有证据"的确认闸门）
+  const bypass = await raw('POST', '/knowledge/status', { headers: bearer(adminKey), body: { id: 'no-such-entry', status: 'human_confirmed' } });
+  check(bypass.status === 400 && /confirm/.test(String(bypass.json?.message ?? '')),
+    '★ 状态接口直接设 human_confirmed → 400（必须走带证据校验的 confirm）', `status=${bypass.status}`);
+
+  const opStatus = await raw('POST', '/knowledge/status', { headers: bearer(opKey), body: { id: 'x', status: 'rejected' } });
+  check(opStatus.status === 403, 'operator 不能改知识生命周期状态', `status=${opStatus.status}`);
+}
+
+server.close();server.close();
 console.log(`\n${fail === 0 ? '✅' : '❌'} 失败 ${fail} 项`);
 process.exit(fail === 0 ? 0 : 1);
