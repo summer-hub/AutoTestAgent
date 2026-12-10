@@ -219,16 +219,27 @@ export default function AnalysisPage() {
 
   return (
     <>
-      <div className="page-title">数据分析</div>
-      <div className="page-desc">
-        三方库 PR 更新分析 · 测试用例更新分析（可选择具体 PR，AI 生成更新点与影响范围）
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">数据分析</h1>
+          <div className="page-desc">
+            三方库 PR 更新分析 · 测试用例更新分析（可选择具体 PR，AI 生成更新点与影响范围）
+          </div>
+        </div>
       </div>
 
       {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
 
-      <div className="card" style={{ marginBottom: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <span className="muted" style={{ fontSize: 12.5 }}>三方库：</span>
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">01 / Library</span>
+          <span className="t">分析对象</span>
+          <span className="aside">
+            {curLib === null ? '' : `PR 分析 ${prRows.length} 条 / 用例更新建议 ${caseRows.length} 条`}
+          </span>
+        </div>
+        <div className="tk-toolbar" style={{ padding: '10px 14px' }}>
         <select className="select" style={{ width: 260 }} value={curLib ?? ''} onChange={(e) => setCurLib(Number(e.target.value))}>
           {libs.map((l) => <option key={l.id} value={l.id}>{l.name}{l.name === 'lottie_turbo' ? ' ★' : ''}</option>)}
         </select>
@@ -236,14 +247,14 @@ export default function AnalysisPage() {
         <button className="btn" disabled={curLib === null} onClick={() => void openPrModal('case')}>用例更新分析</button>
         <button className="btn" disabled={curLib === null} onClick={() => void clearLibrary()} title="删除该三方库全部历史分析">清空该库</button>
         <button className="btn" disabled={curLib === null} onClick={() => void exportExcel()} title="导出当前库的全部分析结果（Excel）">导出 Excel</button>
-        <span className="muted" style={{ fontSize: 11.5, marginLeft: 'auto' }}>
-          {curLib === null ? '' : `${libs.find((l) => l.id === curLib)?.name} · PR 分析 ${prRows.length} 条 / 用例更新建议 ${caseRows.length} 条`}
-        </span>
-      </div>
+        </div>
+      </section>
 
-      <div className="page-desc" style={{ marginBottom: 10 }}>PR 更新分析（lottie_turbo 真实仓库：GitCode API 拉取 + AI 分析）</div>
+      <div className="tk-eyebrow" style={{ margin: '4px 0 10px' }}>
+        <span>02 / PR Analyses</span>
+      </div>
       {prRows.length === 0 ? (
-        <div className="card muted" style={{ textAlign: 'center', padding: 28, fontSize: 12.5 }}>
+        <div className="tk-panel muted" style={{ textAlign: 'center', padding: 28, fontSize: 12.5 }}>
           暂无 PR 分析结果，点「拉取并分析 PR」生成
         </div>
       ) : (
@@ -261,7 +272,7 @@ export default function AnalysisPage() {
                 {rows.map((a) => {
                   const c = a.content ?? {};
                   return (
-                    <div key={a.id} className="card" style={{ cursor: 'pointer', padding: 12 }} onClick={() => setDetail(a)}>
+                    <div key={a.id} className="tk-tile" style={{ cursor: 'pointer', padding: 12 }} onClick={() => setDetail(a)}>
                       <div className="card-h" style={{ marginBottom: 6 }}>
                         <span className="t" style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>PR #{c.prNumber} · {c.title ?? a.title}</span>
                         <span className="link" style={{ fontSize: 11.5, color: 'var(--red)', flexShrink: 0 }} onClick={(e) => { e.stopPropagation(); void removeAnalysis(a); }}>删除</span>
@@ -281,9 +292,9 @@ export default function AnalysisPage() {
         </div>
       )}
 
-      <div className="page-desc" style={{ marginBottom: 10 }}>用例更新分析（结合 PR 变更点与现有用例）</div>
+      <div className="tk-eyebrow" style={{ margin: "4px 0 10px" }}><span>03 / Case Updates</span></div>
       {caseRows.length === 0 ? (
-        <div className="card muted" style={{ textAlign: 'center', padding: 28, fontSize: 12.5 }}>
+        <div className="tk-panel muted" style={{ textAlign: 'center', padding: 28, fontSize: 12.5 }}>
           暂无用例更新建议，点「用例更新分析」生成
         </div>
       ) : (
@@ -301,7 +312,7 @@ export default function AnalysisPage() {
                 {rows.map((a) => {
                   const c = a.content ?? {};
                   return (
-                    <div key={a.id} className="card" style={{ cursor: 'pointer', padding: 12 }} onClick={() => setDetail(a)}>
+                    <div key={a.id} className="tk-tile" style={{ cursor: 'pointer', padding: 12 }} onClick={() => setDetail(a)}>
                       <div className="card-h" style={{ marginBottom: 6 }}>
                         <span className="t" style={{ fontSize: 13 }}>{c.caseNo ? `用例 ${c.caseNo}` : '新增用例'}</span>
                         <span className="tag plain">{a.createdAt?.slice(0, 16)}</span>

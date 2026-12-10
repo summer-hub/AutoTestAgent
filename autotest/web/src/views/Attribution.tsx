@@ -107,14 +107,23 @@ export default function AttributionPage() {
 
   return (
     <>
-      <div className="page-title">归因分析</div>
-      <div className="page-desc">勾选任意失败的执行记录进行 AI 归因：单条、多条跨库、整库全选或全部库，自由组合</div>
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">归因分析</h1>
+          <div className="page-desc">勾选任意失败的执行记录进行 AI 归因：单条、多条跨库、整库全选或全部库，自由组合</div>
+        </div>
+      </div>
 
       {error && <div className="error">{error}</div>}
       {msg && <div className="ok">✓ {msg}</div>}
 
-      {/* 范围操作条 */}
-      <div className="card" style={{ marginBottom: 14, padding: '10px 14px', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      <section className="tk-panel">
+        <div className="tk-panel-head">
+          <span className="label">01 / Failures</span>
+          <span className="t">失败执行记录</span>
+          <span className="aside">{failed.length} 条 · 勾选后发起归因 · 同用例多余失败会聚合</span>
+        </div>
+        <div className="tk-toolbar" style={{ padding: '10px 14px', borderBottom: '1px solid var(--tk-hairline)' }}>
         <select className="select" style={{ width: 200 }} value={libFilter} onChange={(e) => setLibFilter(e.target.value)}>
           <option value="">全部库（{libs.length}）</option>
           {libs.map((l) => <option key={l} value={l}>{l}</option>)}
@@ -135,11 +144,6 @@ export default function AttributionPage() {
       </div>
 
       {/* 失败执行记录（勾选） */}
-      <div className="card" style={{ marginBottom: 14, padding: 14 }}>
-        <div className="card-h" style={{ marginBottom: 8 }}>
-          <span className="t">失败执行记录（{failed.length}）</span>
-          <span className="sub">勾选后点击上方按钮发起归因 · 同一用例多条失败会聚合</span>
-        </div>
         {failed.length === 0 ? (
           <div className="loading">暂无失败执行记录。先运行执行计划产生失败用例。</div>
         ) : (
@@ -158,11 +162,14 @@ export default function AttributionPage() {
             </tbody>
           </table>
         )}
-      </div>
+      </section>
 
-      <div className="page-desc" style={{ marginBottom: 10 }}>归因结果（按时间倒序）</div>
+      <div className="tk-eyebrow" style={{ margin: '18px 0 10px' }}>
+        <span>02 / Results</span>
+        <span style={{ marginLeft: 'auto' }}>按时间倒序</span>
+      </div>
       {rows.length === 0 ? (
-        <div className="card muted" style={{ textAlign: 'center', padding: 28, fontSize: 12.5 }}>
+        <div className="tk-panel muted" style={{ textAlign: 'center', padding: 28, fontSize: 12.5 }}>
           暂无归因结果。勾选上方失败记录后点「开始归因分析」。
         </div>
       ) : (

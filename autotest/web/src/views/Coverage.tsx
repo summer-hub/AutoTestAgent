@@ -220,29 +220,30 @@ export default function CoveragePage({ fixedLibraryId }: { fixedLibraryId?: numb
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <div>
-          <div className="page-title" style={{ marginBottom: 0 }}>覆盖矩阵</div>
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">覆盖矩阵</h1>
           <div className="page-desc">
             接口 × demo 调用 × 真机控件 × 用例 · 每行都带判定理由与证据
             {data?.version && <span className="muted"> · 库版本 {data.version}</span>}
           </div>
         </div>
-        <div style={{ flex: 1 }} />
-        <select className="input" style={{ width: 240 }} value={libId} onChange={(e) => setLibId(Number(e.target.value))}>
-          {libs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
-        <button className="btn primary" disabled={busy || !libId} onClick={() => void build()}>
-          {busy ? '构建中…' : '构建覆盖矩阵'}
-        </button>
-        <button className="btn" disabled={rows.length === 0} onClick={() => void exportAs('md')}>导出 Markdown</button>
-        <button className="btn" disabled={rows.length === 0} onClick={() => void exportAs('csv')}>导出 CSV</button>
-        <button className="btn" disabled={linkBusy || !libId} onClick={() => void relink()}>
-          {linkBusy ? '关联中…' : '重算用例关联'}
-        </button>
-        <button className="btn" disabled={planBusy || !libId} onClick={() => void previewPlan()}>
-          {planBusy ? '计算中…' : '生成用例计划'}
-        </button>
+        <div className="page-head-actions" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <select className="input" style={{ width: 200 }} value={libId} onChange={(e) => setLibId(Number(e.target.value))}>
+            {libs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+          <button className="btn primary sm" disabled={busy || !libId} onClick={() => void build()}>
+            {busy ? '构建中…' : '构建覆盖矩阵'}
+          </button>
+          <button className="btn sm" disabled={rows.length === 0} onClick={() => void exportAs('md')}>导出 Markdown</button>
+          <button className="btn sm" disabled={rows.length === 0} onClick={() => void exportAs('csv')}>导出 CSV</button>
+          <button className="btn sm" disabled={linkBusy || !libId} onClick={() => void relink()}>
+            {linkBusy ? '关联中…' : '重算用例关联'}
+          </button>
+          <button className="btn sm" disabled={planBusy || !libId} onClick={() => void previewPlan()}>
+            {planBusy ? '计算中…' : '生成用例计划'}
+          </button>
+        </div>
       </div>
 
       {error && <div className="error">{error}</div>}
@@ -250,55 +251,54 @@ export default function CoveragePage({ fixedLibraryId }: { fixedLibraryId?: numb
 
       {s && (
         <>
-          <div className="grid-3" style={{ marginTop: 12 }}>
-            <div className="card">
-              <div className="muted" style={{ fontSize: 12 }}>接口覆盖率（有用例 / 可测符号）</div>
-              <div style={{ fontSize: 22, fontWeight: 600 }}>{s.apiCoverage}%</div>
-              <div className="muted" style={{ fontSize: 11 }}>分母已排除「不可测」符号</div>
+          <div className="tk-metrics" style={{ marginTop: 12 }}>
+            <div className="tk-metric">
+              <span className="k">API Coverage</span>
+              <span className="v">{s.apiCoverage}%</span>
+              <span className="d">分母已排除「不可测」符号</span>
             </div>
-            <div className="card">
-              <div className="muted" style={{ fontSize: 12 }}>场景维度覆盖率</div>
-              <div style={{ fontSize: 22, fontWeight: 600 }}>{s.scenarioCoverage}%</div>
-              <div className="muted" style={{ fontSize: 11 }}>已覆盖维度 / 适用维度</div>
+            <div className="tk-metric">
+              <span className="k">Scenario</span>
+              <span className="v">{s.scenarioCoverage}%</span>
+              <span className="d">已覆盖维度 / 适用维度</span>
             </div>
-            <div className="card">
-              <div className="muted" style={{ fontSize: 12 }}>用例 ↔ 接口关联</div>
-              <div style={{ fontSize: 22, fontWeight: 600, color: (s.unlinkedCases ?? 0) > 0 ? 'var(--amber)' : undefined }}>
-                {s.totalCases ? `${(s.totalCases - (s.unlinkedCases ?? 0))}/${s.totalCases}` : '—'}
-              </div>
-              <div className="muted" style={{ fontSize: 11 }}>
+            <div className="tk-metric">
+              <span className="k">Case ↔ API</span>
+              <span className="v">
+                {s.totalCases ? `${s.totalCases - (s.unlinkedCases ?? 0)}/${s.totalCases}` : '—'}
+              </span>
+              <span className="d">
                 {(s.unlinkedCases ?? 0) > 0
-                  ? <>仍有 <b>{s.unlinkedCases}</b> 条用例没关联到任何接口，不计入覆盖率（点「重算用例关联」）</>
+                  ? `仍有 ${s.unlinkedCases} 条用例没关联到接口，不计入覆盖率（点「重算用例关联」）`
                   : '全部用例都已关联到接口'}
-              </div>
+              </span>
             </div>
-            <div className="card">
-              <div className="muted" style={{ fontSize: 12 }}>共 {s.total} 个符号</div>
-              <div style={{ fontSize: 13, marginTop: 4 }}>
+            <div className="tk-metric">
+              <span className="k">Symbols · {s.total}</span>
+              <span className="v">{s.covered}</span>
+              <span className="d">
                 {(Object.keys(STATUS_META) as Status[]).map((k) => (
-                  <div key={k} style={{ color: STATUS_META[k].color }}>
+                  <span key={k} style={{ marginRight: 10, color: STATUS_META[k].color === 'var(--green)' ? 'var(--green)' : STATUS_META[k].color === 'var(--red)' ? 'var(--red)' : 'var(--tk-ink-3)' }}>
                     {STATUS_META[k].label} {k === 'covered' ? s.covered : k === 'partial' ? s.partial : k === 'not_covered' ? s.notCovered : s.blocked}
-                  </div>
+                  </span>
                 ))}
-              </div>
+              </span>
             </div>
           </div>
           {risks.length > 0 && (
-            <div className="card" style={{ marginTop: 12 }}>
-              <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>风险分布（点击筛选）</div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {risks.map((r) => (
-                  <span
-                    key={r}
-                    className={`tag ${riskFilter === r ? 'blue' : 'gray'}`}
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => setRiskFilter(riskFilter === r ? '' : r)}
-                  >
-                    {RISK_LABEL[r] ?? r} {s.byRisk[r]}
-                  </span>
-                ))}
-                {riskFilter && <span className="link" onClick={() => setRiskFilter('')}>清除筛选</span>}
-              </div>
+            <div className="tk-toolbar" style={{ marginTop: 14 }}>
+              <span className="tk-eyebrow" style={{ marginRight: 6 }}>风险分布（点击筛选）</span>
+              {risks.map((r) => (
+                <span
+                  key={r}
+                  className={`tag ${riskFilter === r ? 'plain' : 'gray'}`}
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => setRiskFilter(riskFilter === r ? '' : r)}
+                >
+                  {RISK_LABEL[r] ?? r} {s.byRisk[r]}
+                </span>
+              ))}
+              {riskFilter && <span className="link" onClick={() => setRiskFilter('')}>清除筛选</span>}
             </div>
           )}
         </>

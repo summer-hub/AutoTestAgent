@@ -34,10 +34,14 @@ export default function ExecutionPage() {
 
   return (
     <>
-      <div className="page-title">执行</div>
-      <div className="page-desc">
-        执行计划、测试基线、AI 任务、真机设备与调试轨迹。严格真机执行——设备未连接时计划直接失败并写明原因，
-        不会回退模拟。
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">执行</h1>
+          <div className="page-desc">
+            执行计划、测试基线、AI 任务、真机设备与调试轨迹。严格真机执行——设备未连接时计划直接失败并写明原因，
+            不会回退模拟。
+          </div>
+        </div>
       </div>
 
       <div className="ws-tabs" style={{ borderBottom: '1px solid var(--border)', marginBottom: 14 }}>

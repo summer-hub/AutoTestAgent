@@ -31,13 +31,15 @@ export default function AssetsPage() {
 
   return (
     <>
-      {' '}
-      <div className="page-title">资产</div>{' '}
-      <div className="page-desc">
-        {' '}
-        平台沉淀的可复用资产 —— 知识条目、按库类别的预设方案、环境脚本资产、测试资源、场景资产。
-        这些是"用得越久越值钱"的部分：每次人工确认的结论都会沉淀到这里。
-      </div>{' '}
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">资产</h1>
+          <div className="page-desc">
+            平台沉淀的可复用资产 —— 知识条目、按库类别的预设方案、环境脚本资产、测试资源、场景资产。
+            这些是"用得越久越值钱"的部分：每次人工确认的结论都会沉淀到这里。
+          </div>
+        </div>
+      </div>
       <div className="ws-tabs" style={{ borderBottom: '1px solid var(--border)', marginBottom: 14 }}>
         {' '}
         {TABS.map((t) => (

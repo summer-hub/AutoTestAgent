@@ -26,10 +26,14 @@ export default function ConfigPage() {
 
   return (
     <>
-      <div className="page-title">配置</div>
-      <div className="page-desc">
-        平台级配置与全局数据分析 —— 系统设置、Agent 提示词模板、Agent 绑定，
-        以及跨库的执行与用例统计。
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">配置</h1>
+          <div className="page-desc">
+            平台级配置与全局数据分析 —— 系统设置、Agent 提示词模板、Agent 绑定，
+            以及跨库的执行与用例统计。
+          </div>
+        </div>
       </div>
 
       <div className="ws-tabs" style={{ borderBottom: '1px solid var(--border)', marginBottom: 14 }}>
