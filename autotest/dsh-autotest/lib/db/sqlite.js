@@ -15,7 +15,7 @@ const PLUGIN_ROOT = path.resolve(__dirname, '../..');
 /** 旧版默认数据目录：就在插件包内，pnpm 重装/升级会连库一起删掉。 */
 const LEGACY_DATA_DIR = path.join(PLUGIN_ROOT, 'data');
 const DB_FILE = 'autotest.sqlite3';
-/** DSH 宿主目录（与 llmHarness 读 ~/.dsh/settings.yaml 同一套 DSH_HOME 约定）。 */
+/** 用户主目录候选（沿用 DSH_HOME 约定，便于旧数据目录自动发现）。 */
 function dshHome() {
     return String(process.env.DSH_HOME || '').trim() || path.join(os.homedir(), '.dsh');
 }

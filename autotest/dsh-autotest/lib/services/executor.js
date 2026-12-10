@@ -1,4 +1,4 @@
-// AI 任务执行器（DSH 插件版）：AI 调用经 ctx.llm（LlmCall 注入）
+// AI 任务执行器：AI 调用经 LlmCall 注入（独立服务器用 llmDirect 适配）
 // write_cases / explore_cases / update_cases / to_script 为真实 LLM 调用；
 // pull_repo / update_repo 走真实 git CLI（clone/pull + 变更解析）。
 // 用例生成统一走「Prompt 管理」的用例生成 Agent（content + 绑定 skill），并带自审进化循环：

@@ -196,7 +196,7 @@ check(brokenStatus?.status === 'failed', '前置解析抛异常时计划仍落�
 
 // ---------- 7. llmJson 并发隔离（回归：firstErr 曾是模块级全局变量） ----------
 console.log('\n— LLM JSON 并发隔离 —');
-const { llmJson } = await import('../lib/services/llmHarness.js');
+const { llmJson } = await import('../lib/services/llmCore.js');
 const repairPrompts = [];
 // 桩模型：首次调用吐坏 JSON（带自己的 id），被回灌时返回合法 JSON 并记录收到的提示
 const stubLlm = async (input) => {

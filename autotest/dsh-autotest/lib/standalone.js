@@ -2,12 +2,11 @@
 //
 //   node lib/standalone.js            # 或：npx tsx src/standalone.ts（免构建开发模式）
 //
-// 与 DSH 插件（index.ts）共用同一套业务代码（API / DB / 服务 / 调度），差别只在宿主：
-//   - DSH 插件   ：挂 ctx.webServer，LLM 走 ctx.llm；
-//   - 独立服务器 ：自带 node:http，LLM 直连系统配置里的 models 表（llmDirect）。
+// 独立服务器与桌面端共用同一套业务代码（API / DB / 服务 / 调度）：
+//   - 自带 node:http，LLM 直连系统配置里的 models 表（llmDirect）。
 //
 // 路由：
-//   /api/autotest/*   业务 API（makeApiHandler，与插件完全一致）
+//   /api/autotest/*   业务 API（makeApiHandler，独立服务器与桌面端共用）
 //   /healthz          探活（不碰 DB，供 LB / 桌面端用）
 //   /*                独立版前端 SPA（dist/web；AUTOTEST_WEB_DIR 可覆盖）
 //

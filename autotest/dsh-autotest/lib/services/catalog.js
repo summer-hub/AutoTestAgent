@@ -8,7 +8,7 @@
 //   ① 分发层——仓库根 data/ 不在安装产物里（package.json 的 files 只有 lib）；
 //   ② 路径层——resolveSheetPath() 只认数据目录，没有"随包默认表"的概念；
 //   ③ 触发层——同步是手动 API，启动时没人调用。
-// 三个入口（DSH 插件 / 独立 server / 桌面端）共用同一个 dataDir()，所以在这里补一次即可全覆盖。
+// 独立 server / 桌面端共用同一个 dataDir()，所以在这里补一次即可全覆盖。
 //
 // 三条纪律（与 db/sqlite.ts 的 adoptLegacyData 同源）：
 //   1. 绝不因为 bootstrap 失败就拿空库启动——表读不出来只告警，不抛异常阻断启动；

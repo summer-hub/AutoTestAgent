@@ -6,8 +6,8 @@
   "type": "module",
   "main": "lib/standalone.js",
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/build-assets.mjs",
-    "build:lib": "tsc -p tsconfig.json && node scripts/build-assets.mjs",
+    "build": "node scripts/clean-lib.mjs && tsc -p tsconfig.json && node scripts/build-assets.mjs",
+    "build:lib": "node scripts/clean-lib.mjs && tsc -p tsconfig.json && node scripts/build-assets.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "verify:data": "node scripts/verify-data-integrity.mjs",
     "verify:baseline": "node scripts/verify-baseline.mjs",

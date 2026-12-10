@@ -1,7 +1,7 @@
 // 危险操作审批（企业级 P0-4）：AI 任务与 API 调用里的危险操作，从"静默执行"变为"可拦下等人批"。
 //
 // 机制（一次性批准令牌）：
-//  1. exec.autoApprove=true（默认）→ requireApproval 直接放行。**既有部署/自检/DSH 插件零感知**；
+//  1. exec.autoApprove=true（默认）→ requireApproval 直接放行。**既有部署/自检零感知**；
 //     企业部署在系统配置关掉它，即进入审批模式。
 //  2. autoApprove=false 时，执行入口调 requireApproval(kind, target, payload)：
 //     - 存在 matching 的 approved 且未消费令牌 → 消费（consumed=1）并放行 —— 这是"批准后重试"的路径；

@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 export interface StaticOptions {
-    /** 挂载前缀；默认 '/autotest-web'（DSH 插件现状）。独立版传 '' 表示站点根。 */
+    /** 挂载前缀；默认 '/autotest-web'（历史兼容）。独立版/桌面端传 '' 表示站点根。 */
     prefix?: string;
     /** 单页应用回退：文件不存在时回 index.html（hash 路由深链接需要）。默认 false。 */
     spa?: boolean;

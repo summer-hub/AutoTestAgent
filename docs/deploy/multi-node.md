@@ -42,23 +42,24 @@ docker compose up -d      # MySQL + Redis，只监听 127.0.0.1
 
 如果 MySQL/Redis 在其他机器（非本机），节点上 `db.mysqlUrl` / `data.redisUrl` 要填**可达地址**（如 `mysql://autotest:密码@192.168.1.10:3306/autotest`），并确保防火墙放行对应端口。
 
-### 3.2 每个节点安装并配置插件
+### 3.2 每个节点部署独立服务器
 
 ```powershell
-# 1. 安装（与单机一致，见 README）
-dsh plugin --profile web add github:summer-hub/AutoTestAgent#path:/autotest/dsh-autotest
-# 2. 放行 better-sqlite3 构建（如需）后 pnpm install + 重启
+# 1. 部署（与单机一致，见 README「快速开始」的独立版）
+npm ci
+npm run build
+$env:AUTOTEST_HOST="0.0.0.0"; $env:AUTOTEST_DB_MODE="mysql"; node dsh-autotest/lib/standalone.js
 
-# 3. 确认 MySQL 连接一致：系统配置 → db.mysqlUrl 填共享库地址
+# 2. 确认 MySQL 连接一致：系统配置 → db.mysqlUrl 填共享库地址
 #    或把同一个连接串写入 data/.mysql-url 后重启
 
-# 4. 多节点关键配置：调度器只保留一个节点开启
+# 3. 多节点关键配置：只让一个节点跑调度类任务
 #    系统配置 → exec.schedulerEnabled
 #    主节点（负责定时计划/统计预热/归档）：true（默认）
 #    其余节点：false（避免定时计划重复执行、统计预热重复写入）
 ```
 
-> **为什么 schedulerEnabled 只能一个节点开**：插件启动时会把所有 `scheduled` 类型计划注册进本机 node-cron，多节点都开会导致同一计划被重复执行；统计预热和每日归档同理。多节点场景指定一台「调度主节点」开即可，业务读写不受影响。
+> **为什么 schedulerEnabled 只能一个节点开**：服务启动时会把所有 `scheduled` 类型计划注册进本机 node-cron，多节点都开会导致同一计划被重复执行；统计预热和每日归档同理。多节点场景指定一台「调度主节点」开即可，业务读写不受影响。
 
 ### 3.3 各节点独立事项
 

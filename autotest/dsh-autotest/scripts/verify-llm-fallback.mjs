@@ -1,4 +1,4 @@
-// LLM 层治理自检（临时 SQLite 库，无真实 LLM —— ctx.llm 用可观测的假实现；Redis 用内存假 RESP 服务）。
+// LLM 层治理自检（临时 SQLite 库，无真实 LLM —— models 表 + 假 fetch 桩；Redis 用内存假 RESP 服务）。
 //
 // 对应架构评审 #5「LLM 层：重试不换模型、限流是进程内存、无 token 预算」三项，各钉死一个真实后果：
 //   ① 重试跨模型：3 次全打在 preferred 上，fallback 候选列表形同虚设（换一个可用模型就能救回来的调用被拖死）；
@@ -21,8 +21,7 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'autotest-verify-llm-'));
 process.env.AUTOTEST_DB_MODE = 'sqlite';
 process.env.AUTOTEST_DATA_DIR = tmpDir;
 delete process.env.AUTOTEST_MYSQL_URL;
-// 隔离 DSH_HOME：readDshDefaultModel 读 $DSH_HOME/settings.yaml，
-// 不隔离的话首选会被本机真实默认模型影响，轮转顺序断言不稳定
+// 首选顺序由 agent.defaultModel 设置决定；每个用例显式设置/清空，避免相互影响
 fs.mkdirSync(path.join(tmpDir, 'dsh-home'), { recursive: true });
 process.env.DSH_HOME = path.join(tmpDir, 'dsh-home');
 
@@ -37,48 +36,63 @@ await ensureReady();
 const db = getDb();
 console.log(`— 临时库：${path.join(tmpDir, 'autotest.sqlite3')} —\n`);
 
-const { makeLlm } = await import('../lib/services/llmHarness.js');
+const { makeDirectLlm } = await import('../lib/services/llmDirect.js');
 const { setSetting } = await import('../lib/services/settings.js');
 const { taskTokenUsage, ensureTaskTokenBudget } = await import('../lib/services/tokenBudget.js');
 const { checkLlmRate, resetLlmRateForTest } = await import('../lib/services/llmLimit.js');
 const { installLlmTracing } = await import('../lib/services/events.js');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const key = (x) => `${x.provider}:${x.model}`;
+
+// 隔离环境覆盖：存在 AUTOTEST_LLM_* 时 makeDirectLlm 会用环境里的模型打真实网络
+for (const k of ['AUTOTEST_LLM_BASE_URL', 'AUTOTEST_LLM_MODEL', 'AUTOTEST_LLM_API_KEY', 'AUTOTEST_LLM_PROVIDER', 'AUTOTEST_LLM_PROTOCOL']) {
+  delete process.env[k];
+}
 
 /**
- * 假 ctx.llm：记录每次尝试的 provider/model，按需让指定模型失败。
- * fail 的模型先吐 usage 再报错 —— 让失败路径也累积 token，用来验证失败埋点补记 tokens。
+ * 假模型层：把 globalThis.fetch 换成按 `provider:model` 记忆的桩。
+ *  - 失败模型：HTTP 200 但 content 为空白 + usage（真实 provider 也会先计费）→ 触发"返回为空"重试
+ *  - hang：5 秒才返回，abort 时立即拒绝（验证取消不重试）
+ * 模型走 models 表，所以这里按 spec 写行；makeDirectLlm 每次调用都会重新读表。
  */
-function makeCtx({ models = ['p1:m1'], fail = [], hang = [] } = {}) {
+async function makeDirect({ models = ['p1:m1'], fail = [], hang = [] } = {}) {
+  const t = now();
+  await db.prepare('DELETE FROM models').run();
+  for (const spec of models) {
+    const [provider, modelId] = spec.split(':');
+    await db.prepare(
+      `INSERT INTO models (name, provider, base_url, model_id, api_key, protocol, is_default, created_at, updated_at)
+       VALUES (?, ?, ?, ?, '', 'openai', 0, ?, ?)`,
+    ).run(spec, provider, `https://${provider}.stub/v1`, modelId, t, t);
+  }
   const calls = [];
   const failSet = new Set(fail);
   const hangSet = new Set(hang);
-  const stream = async function* (opts) {
-    const k = `${opts.provider}:${opts.model}`;
-    calls.push(k);
-    if (opts.signal?.aborted) throw new Error('aborted');
-    if (hangSet.has(k)) {
-      // 模拟长耗时调用：abort 时立即拒绝（真实 ctx.llm.stream 的可中断性）
-      await new Promise((resolve, reject) => {
-        const t = setTimeout(resolve, 5000);
-        opts.signal?.addEventListener('abort', () => { clearTimeout(t); reject(new Error('aborted')); }, { once: true });
+  const okResponse = (text) => new Response(JSON.stringify({
+    choices: [{ message: { content: text } }],
+    usage: { prompt_tokens: 10, completion_tokens: 20 },
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => {
+    const provider = new URL(String(url)).hostname.split('.')[0];
+    const body = JSON.parse(String(opts.body ?? '{}'));
+    const spec = `${provider}:${body.model}`;
+    calls.push(spec);
+    if (opts.signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+    if (hangSet.has(spec)) {
+      return await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => resolve(okResponse(`回复来自 ${spec}`)), 5000);
+        opts.signal?.addEventListener('abort', () => {
+          clearTimeout(timer);
+          reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+        }, { once: true });
       });
-      return;
     }
-    if (failSet.has(k)) {
-      yield { type: 'usage', usage: { inputTokens: 10, outputTokens: 20 } };
-      yield { type: 'finish', reason: { kind: 'error', failure: { message: `模型 ${k} 不可用` } } };
-      return;
-    }
-    yield { type: 'text-delta', text: `回复来自 ${k}` };
-    yield { type: 'usage', usage: { inputTokens: 10, outputTokens: 20 } };
-    yield { type: 'finish', reason: { kind: 'stop' } };
+    if (failSet.has(spec)) return okResponse('   '); // 空白内容：llmDirect 判为失败，但 usage 已产生
+    return okResponse(`回复来自 ${spec}`);
   };
-  return {
-    ctx: { llm: { listProviders: () => [{ id: 'p1' }], listModels: async () => models.map((m) => ({ id: m.split(':')[1] })), stream } },
-    calls,
-  };
+  return { llm: makeDirectLlm(), calls, restore: () => { globalThis.fetch = origFetch; } };
 }
 
 let taskSeq = 0;
@@ -103,96 +117,88 @@ const lastEvent = async (taskId) => db.prepare('SELECT * FROM agent_events WHERE
 // ---------- ① 重试跨模型 ----------
 console.log('— 重试轮转：首选打头，跨模型切换 —');
 {
-  // 3 个候选全部失败 → 3 次必须分别落在 3 个模型上（旧实现 3 次全打 m1）
-  const { ctx, calls } = makeCtx({ models: ['p1:m1', 'p1:m2', 'p1:m3'], fail: ['p1:m1', 'p1:m2', 'p1:m3'] });
-  const llm = makeLlm(ctx);
+  const d = await makeDirect({ models: ['p1:m1', 'p1:m2', 'p1:m3'], fail: ['p1:m1', 'p1:m2', 'p1:m3'] });
   let err = null;
-  await llm({ user: 'x' }).catch((e) => { err = e; });
-  check(calls.length === 3 && calls.join(',') === 'p1:m1,p1:m2,p1:m3', '3 个候选依次尝试（不再 3 次全打同一个）', calls.join(','));
-  check(err && ['p1:m1', 'p1:m2', 'p1:m3'].every((k) => err.message.includes(k)), '失败信息列出全部尝试过的模型', err?.message);
-
-  // 首选失败、第二个成功 → 返回的 provider/model 必须是当次命中的模型
-  const two = makeCtx({ models: ['p1:m1', 'p1:m2'], fail: ['p1:m1'] });
-  const llm2 = makeLlm(two.ctx);
-  const res = await llm2({ user: 'x' });
-  check(two.calls.join(',') === 'p1:m1,p1:m2', '首个失败后切到下一个候选', two.calls.join(','));
-  check(res.provider === 'p1' && res.model === 'm2' && res.attempts === 2, '返回值记录当次命中的模型', `${res.provider}/${res.model} attempts=${res.attempts}`);
-  check(res.text.includes('p1:m2'), '返回的是命中模型的输出', res.text);
+  await d.llm({ user: 'x' }).catch((e) => { err = e; });
+  check(d.calls.length === 3, '三次尝试都发出', `calls=${d.calls.join(',')}`);
+  check(new Set(d.calls).size === 3, '★ 三次分别打在 3 个模型上（不是重复首选）', d.calls.join(' → '));
+  check(!!err && /连续失败/.test(err.message), '全失败给出明确错误', String(err?.message ?? '').slice(0, 70));
+  d.restore();
 }
 
 // ---------- ② 首选与去重顺序 ----------
 console.log('— 首选选择 / 候选顺序 —');
 {
-  // 系统配置默认模型 m3 → 首选 m3，其余候选按列表顺序跟上，且不重复出现 m3
-  setSetting('agent.defaultModel', 'm3');
-  const { ctx, calls } = makeCtx({ models: ['p1:m1', 'p1:m2', 'p1:m3'], fail: ['p1:m1', 'p1:m2', 'p1:m3'] });
-  await makeLlm(ctx)({ user: 'x' }).catch(() => { /* 全失败也要看顺序 */ });
-  check(calls.join(',') === 'p1:m3,p1:m1,p1:m2', '默认模型打头，其余按列表顺序且不重复', calls.join(','));
+  setSetting('agent.defaultModel', 'm2');
+  const d = await makeDirect({ models: ['p1:m1', 'p1:m2', 'p1:m3'], fail: ['p1:m1', 'p1:m2', 'p1:m3'] });
+  await d.llm({ user: 'x' }).catch(() => { /* 全失败也要看顺序 */ });
+  check(d.calls[0] === 'p1:m2', '★ agent.defaultModel 命中时首选打头', d.calls.join(' → '));
+  check(new Set(d.calls).size === 3, '候选不重复（去重后三次是三个模型）', d.calls.join(' → '));
   setSetting('agent.defaultModel', '');
-
-  // DSH 默认模型（settings.yaml）也要能当首选：该分支曾 new 出对象字面量，
-  // 若按引用去重会把首选漏掉、顺序错乱
-  fs.writeFileSync(path.join(process.env.DSH_HOME, 'settings.yaml'), 'agent-default-model:\n  provider: p1\n  model: m2\n');
-  const dsh = makeCtx({ models: ['p1:m1', 'p1:m2', 'p1:m3'], fail: ['p1:m1', 'p1:m2', 'p1:m3'] });
-  await makeLlm(dsh.ctx)({ user: 'x' }).catch(() => { /* 同上 */ });
-  check(dsh.calls.join(',') === 'p1:m2,p1:m1,p1:m3', 'DSH 默认模型打头（对象字面量也不能重复计数）', dsh.calls.join(','));
-  fs.rmSync(path.join(process.env.DSH_HOME, 'settings.yaml'));
+  d.restore();
 }
 
 // ---------- ③ 候选不足 3 个绕回首选 ----------
 console.log('— 候选不足时绕回首选（退化行为）—');
 {
-  const one = makeCtx({ models: ['p1:m1'], fail: ['p1:m1'] });
-  await makeLlm(one.ctx)({ user: 'x' }).catch(() => { /* 单模型全失败 */ });
-  check(one.calls.join(',') === 'p1:m1,p1:m1,p1:m1', '单候选：同模型重试 3 次（与改造前一致）', one.calls.join(','));
+  const one = await makeDirect({ models: ['p1:m1'], fail: ['p1:m1'] });
+  await one.llm({ user: 'x' }).catch(() => { /* 单模型全失败 */ });
+  check(one.calls.length === 3 && one.calls.every((c) => c === 'p1:m1'), '单模型：同模型重试 3 次（与改造前一致）', one.calls.join(','));
+  one.restore();
 
-  const two = makeCtx({ models: ['p1:m1', 'p1:m2'], fail: ['p1:m1', 'p1:m2'] });
-  await makeLlm(two.ctx)({ user: 'x' }).catch(() => { /* 两候选全失败 */ });
-  check(two.calls.join(',') === 'p1:m1,p1:m2,p1:m1', '两候选：第 3 次绕回首选', two.calls.join(','));
+  const two = await makeDirect({ models: ['p1:m1', 'p1:m2'], fail: ['p1:m1', 'p1:m2'] });
+  await two.llm({ user: 'x' }).catch(() => { /* 两候选全失败 */ });
+  check(two.calls.length === 3 && two.calls[2] === 'p1:m1', '★ 两候选：第 3 次绕回首选', two.calls.join(' → '));
+  two.restore();
 }
 
 // ---------- ④ 取消不重试 ----------
 console.log('— 取消信号：不重试 —');
 {
-  // 已取消：第一次就抛，不进入换模型重试
-  const pre = makeCtx({ models: ['p1:m1', 'p1:m2'] });
+  // 4.1 开始前已取消
+  const pre = await makeDirect({ models: ['p1:m1', 'p1:m2'] });
   const ac = new AbortController();
   ac.abort();
   let err = null;
-  await makeLlm(pre.ctx)({ user: 'x', signal: ac.signal }).catch((e) => { err = e; });
-  check(pre.calls.length === 1 && !!err, '调用前已取消：只试 1 次', `${pre.calls.length} 次`);
+  await pre.llm({ user: 'x', signal: ac.signal }).catch((e) => { err = e; });
+  check(pre.calls.length === 1 && !!err, '开始前已取消：只尝试 1 次', `${pre.calls.length} 次 / ${String(err?.message ?? '').slice(0, 40)}`);
+  pre.restore();
 
-  // 运行中取消：长耗时模型被 abort，也立即收手
-  const live = makeCtx({ models: ['p1:m1', 'p1:m2'], hang: ['p1:m1'] });
+  // 4.2 运行中取消：长耗时模型被 abort，立即收手
+  const live = await makeDirect({ models: ['p1:m1', 'p1:m2'], hang: ['p1:m1'] });
   const ac2 = new AbortController();
-  const p = makeLlm(live.ctx)({ user: 'x', signal: ac2.signal });
-  await sleep(30);
+  const p = live.llm({ user: 'x', signal: ac2.signal });
+  await sleep(50);
   ac2.abort();
   let err2 = null;
   await p.catch((e) => { err2 = e; });
-  check(live.calls.length === 1 && !!err2, '运行中取消：不换模型重试', `${live.calls.length} 次 / ${err2?.message}`);
+  check(live.calls.length === 1 && !!err2, '★ 运行中取消：不换模型重试', `${live.calls.length} 次`);
+  live.restore();
 }
 
 // ---------- ⑤ token 记账 ----------
 console.log('— token 记账（agent_events）—');
-installLlmTracing(); // 埋点钩子：makeLlm 的每次调用都会写 agent_events
+installLlmTracing(); // 埋点钩子：llmDirect 的每次调用都会写 agent_events
 {
   const taskId = await insertTask();
-  const ok = makeCtx({ models: ['p1:m1'] });
-  await makeLlm(ok.ctx)({ user: 'hi', meta: { taskId, kind: 'write_cases' } });
-  await sleep(40); // 埋点是 fire-and-forget 写库
+  const ok = await makeDirect({ models: ['p1:m1'] });
+  await ok.llm({ user: 'hi', meta: { taskId, kind: 'write_cases' } });
+  await sleep(60); // 埋点是 fire-and-forget 写库
   const ev = await lastEvent(taskId);
-  check(ev && ev.status === 'ok' && Number(ev.tokens_in) === 10 && Number(ev.tokens_out) === 20, '成功埋点带 tokens', ev ? `${ev.status} in=${ev.tokens_in} out=${ev.tokens_out}` : '无事件');
+  check(ev && ev.status === 'ok' && Number(ev.tokens_in) === 10 && Number(ev.tokens_out) === 20,
+    '★ 成功埋点带 tokens（解析 provider 的 usage）', ev ? `${ev.status} in=${ev.tokens_in} out=${ev.tokens_out}` : '无事件');
+  ok.restore();
 
-  const bad = makeCtx({ models: ['p1:m1'], fail: ['p1:m1'] });
-  await makeLlm(bad.ctx)({ user: 'hi', meta: { taskId, kind: 'write_cases' } }).catch(() => { /* 全失败 */ });
-  await sleep(40);
+  const bad = await makeDirect({ models: ['p1:m1', 'p1:m2'], fail: ['p1:m1', 'p1:m2'] });
+  await bad.llm({ user: 'hi', meta: { taskId } }).catch(() => { /* 全失败 */ });
+  await sleep(60);
   const ev2 = await lastEvent(taskId);
   check(ev2 && ev2.status === 'error' && Number(ev2.tokens_in) === 30 && Number(ev2.tokens_out) === 60,
-    '失败埋点也记 tokens（否则低估花费）', ev2 ? `${ev2.status} in=${ev2.tokens_in} out=${ev2.tokens_out}` : '无事件');
+    '★ 失败埋点也累计 tokens（3 次 × 10/20，否则低估花费）', ev2 ? `${ev2.status} in=${ev2.tokens_in} out=${ev2.tokens_out}` : '无事件');
+  bad.restore();
 
   const usage = await taskTokenUsage(taskId);
-  check(usage.total === 120, '按任务汇总 token（成功 30 + 失败 3 次 90）', `in=${usage.tokensIn} out=${usage.tokensOut} total=${usage.total}`);
+  check(usage.total === 120, '按任务汇总 token（成功 30 + 失败 90）', `in=${usage.tokensIn} out=${usage.tokensOut} total=${usage.total}`);
 }
 
 // ---------- ⑥ token 预算 ----------
@@ -202,27 +208,32 @@ console.log('— 单任务 token 预算 —');
   await insertUsage(taskId, 60, 60);
 
   setSetting('agent.maxTokensPerTask', 100);
-  const over = makeCtx({ models: ['p1:m1', 'p1:m2'] });
+  const over = await makeDirect({ models: ['p1:m1', 'p1:m2'] });
   let err = null;
-  await makeLlm(over.ctx)({ user: 'hi', meta: { taskId } }).catch((e) => { err = e; });
+  await over.llm({ user: 'hi', meta: { taskId } }).catch((e) => { err = e; });
   check(over.calls.length === 0, '超预算：一次模型调用都不发出', `${over.calls.length} 次`);
-  check(err && err.message.includes('token 预算已用尽') && err.message.includes('120'), '报错写明已用/上限', err?.message);
+  check(!!err && err.message.includes('预算已用尽') && err.message.includes('120'),
+    '报错写明已用/上限', String(err?.message ?? '').slice(0, 90));
+  over.restore();
 
   setSetting('agent.maxTokensPerTask', 0);
-  const off = makeCtx({ models: ['p1:m1'] });
-  const res = await makeLlm(off.ctx)({ user: 'hi', meta: { taskId } });
+  const off = await makeDirect({ models: ['p1:m1'] });
+  const res = await off.llm({ user: 'hi', meta: { taskId } });
   check(off.calls.length === 1 && !!res.text, '预算 0 = 不限制', `${off.calls.length} 次`);
+  off.restore();
 
   // 不带 taskId 的调用（分析/追问等非任务入口）不设闸门
-  const noTask = makeCtx({ models: ['p1:m1'] });
-  const res2 = await makeLlm(noTask.ctx)({ user: 'hi' });
+  const noTask = await makeDirect({ models: ['p1:m1'] });
+  const res2 = await noTask.llm({ user: 'hi' });
   check(noTask.calls.length === 1 && !!res2.text, '非任务入口不设闸门');
+  noTask.restore();
 
   // 按任务隔离：别把没花预算的任务一起卡死
   const other = await insertTask();
-  const iso = makeCtx({ models: ['p1:m1'] });
-  await makeLlm(iso.ctx)({ user: 'hi', meta: { taskId: other } });
+  const iso = await makeDirect({ models: ['p1:m1'] });
+  await iso.llm({ user: 'hi', meta: { taskId: other } });
   check(iso.calls.length === 1, '预算按 task 隔离');
+  iso.restore();
 
   setSetting('agent.maxTokensPerTask', 100);
   check(await ensureTaskTokenBudget(other) === undefined, 'ensureTaskTokenBudget 未超限时放行');

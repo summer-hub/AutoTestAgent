@@ -53,7 +53,10 @@ if (existsSync(join(skillsSrc, 'skills-lock.json'))) {
 // 2. 生产依赖（用随包 node 安装，锁定 ABI）
 const nodeExe = join(bundledNodeDir, 'node.exe');
 const npmCli = join(bundledNodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js');
-const staging = await mkdtemp(join(tmpdir(), 'autotest-stage-'));
+// 暂存目录放在仓库内（.tmp/stage-*）：部分环境（受控文件夹/杀软/沙箱）会拒绝在系统 TEMP
+// 下创建 node_modules，导致 staging 直接 EPERM。仓库内目录可写且被 .gitignore 覆盖。
+await mkdir(join(root, '.tmp'), { recursive: true });
+const staging = await mkdtemp(join(root, '.tmp', 'stage-'));
 const versions = {};
 for (const name of RUNTIME_DEPS) {
   versions[name] = pkg.dependencies?.[name] ?? 'latest';

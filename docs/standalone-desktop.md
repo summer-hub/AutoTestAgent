@@ -5,15 +5,15 @@
 - **纯 Web 独立版**：`node lib/standalone.js` 起服务，浏览器直接访问（任何人、任何机器，只要 Node ≥ 20）；
 - **桌面端**：Tauri v2 外壳（Windows），内置随包分发的 Node + 独立服务器，双击即用。
 
-两条链路与 DSH 插件**共用同一套后端源码**（`autotest/dsh-autotest/src`），差异只在宿主：
+两条链路共用同一套后端源码（`autotest/dsh-autotest/src`），差异只在宿主：
 
-| | DSH 插件 | 纯 Web 独立版 | 桌面端 |
-|---|---|---|---|
-| 入口 | `lib/index.js`（Cordis 插件） | `lib/standalone.js` | `lib/standalone.js`（被 Rust 托管） |
-| HTTP | 挂 `ctx.webServer` | 自带 `node:http` | 同独立版（127.0.0.1 随机端口） |
-| LLM | `ctx.llm`（DSH 模型配置） | `models` 表（OpenAI 兼容） | 同独立版 |
-| 前端 | `/autotest-web/*`（iframe 嵌入） | `/`（站点根 SPA） | WebView 指向本地服务器 |
-| 数据 | `<DSH profile>/autotest-data` | `AUTOTEST_DATA_DIR` 或安装根 `autotest-data` | 应用数据目录 |
+| | 纯 Web 独立版 | 桌面端 |
+|---|---|---|
+| 入口 | `lib/standalone.js` | `lib/standalone.js`（被 Rust 托管） |
+| HTTP | 自带 `node:http` | 同独立版（127.0.0.1 随机端口） |
+| LLM | `models` 表（OpenAI 兼容） | 同独立版 |
+| 前端 | `/`（站点根 SPA） | WebView 指向本地服务器 |
+| 数据 | `AUTOTEST_DATA_DIR` 或安装根 `autotest-data` | 应用数据目录 |
 
 ---
 
@@ -251,8 +251,8 @@ cd autotest/dsh-autotest && npm run verify:architecture
 
 ---
 
-## 五、与 DSH 插件链路的关系
+## 五、历史：DSH 插件版已移除（2026-12）
 
-- 插件安装链路**完全不变**（`dsh plugin add` / tgz / bundle 注册），`lib/index.js` 与 `lib/client.js` 行为不变；
-- 三个链路可以**同时存在**：DSH 里跑插件、服务器上跑独立版、本机跑桌面端，各自数据目录互不干扰（除非显式共指）；
-- 想从插件迁到独立版：数据库文件可直接共用（`AUTOTEST_DATA_DIR` 指过去），或按 §一.7 迁 MySQL 后多端共享。
+- 插件版（`lib/index.js` / `lib/client.js` / `/autotest-web/` iframe 嵌入）已从仓库与交付物中整体移除，本手册不再覆盖；
+- 从旧插件部署迁移：把数据目录（默认 `<DSH profile>/autotest-data`）整体拷到 `AUTOTEST_DATA_DIR`，或按 §一.7 迁到 MySQL 后多端共享即可；
+- 插件时代的业务代码与 `verify-*` 自检全部保留，只是入口换成 `lib/standalone.js`。

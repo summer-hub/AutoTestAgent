@@ -11,7 +11,7 @@
 //  ③ 来源标注：每个候选都带 source（env / db），排查「为什么用了这个模型」时能一眼看出
 //     配置来自哪里（对应 publishhar Env.sources 的 env/toml/auto/missing 思路）。
 //
-// 与 DSH 版（llmHarness.makeLlm）保持同一套语义，方便两条链路行为一致、可对照：
+// 与原 DSH 宿主注入版保持同一套语义，便于历史行为对照：
 //  - 模型候选：env 覆盖 → 系统配置「默认模型」(agent.defaultModel) 命中 → is_default → 表中第一个；
 //  - 重试跨模型：首选失败顺次切换候选（最多 3 次），不足 3 个绕回首选；
 //  - 成本闸门：调用前 ensureTaskTokenBudget，超预算任务直接失败；
@@ -115,7 +115,7 @@ function orderCandidates(models: ModelRow[]): ModelRow[] {
 }
 
 /** openai 兼容协议：POST {base_url}/chat/completions */
-async function callOpenAi(m: ModelRow, input: LlmTextInput, signal: AbortSignal): Promise<string> {
+async function callOpenAi(m: ModelRow, input: LlmTextInput, signal: AbortSignal): Promise<{ text: string; tokensIn: number; tokensOut: number }> {
   const url = m.base_url.replace(/\/+$/, '') + '/chat/completions';
   const messages: Array<{ role: string; content: string }> = [];
   if (input.system) messages.push({ role: 'system', content: input.system });
@@ -142,11 +142,17 @@ async function callOpenAi(m: ModelRow, input: LlmTextInput, signal: AbortSignal)
     choices?: Array<{ message?: { content?: string } }>;
     usage?: { prompt_tokens?: number; completion_tokens?: number };
   };
-  return data.choices?.[0]?.message?.content ?? '';
+  return {
+    text: data.choices?.[0]?.message?.content ?? '',
+    // 批次 7：解析 usage —— 旧实现只取 content，tokens 永远是 undefined，
+    // 于是任务 token 预算（agent.maxTokensPerTask）拦不住任何真实消耗。
+    tokensIn: Number(data.usage?.prompt_tokens ?? 0) || 0,
+    tokensOut: Number(data.usage?.completion_tokens ?? 0) || 0,
+  };
 }
 
 /** anthropic 兼容协议：POST {base_url}/v1/messages（x-api-key + anthropic-version）。 */
-async function callAnthropic(m: ModelRow, input: LlmTextInput, signal: AbortSignal): Promise<string> {
+async function callAnthropic(m: ModelRow, input: LlmTextInput, signal: AbortSignal): Promise<{ text: string; tokensIn: number; tokensOut: number }> {
   const base = m.base_url.replace(/\/+$/, '');
   const url = base.endsWith('/messages') ? base : base.endsWith('/v1') ? `${base}/messages` : `${base}/v1/messages`;
   const res = await fetch(url, {
@@ -169,8 +175,15 @@ async function callAnthropic(m: ModelRow, input: LlmTextInput, signal: AbortSign
     const text = await res.text().catch(() => '');
     throw new Error(`LLM ${res.status} ${res.statusText}: ${text.slice(0, 200)}`);
   }
-  const data = (await res.json()) as { content?: Array<{ type?: string; text?: string }> };
-  return (data.content ?? []).filter((b) => b.type === 'text').map((b) => b.text ?? '').join('');
+  const data = (await res.json()) as {
+    content?: Array<{ type?: string; text?: string }>;
+    usage?: { input_tokens?: number; output_tokens?: number };
+  };
+  return {
+    text: (data.content ?? []).filter((b) => b.type === 'text').map((b) => b.text ?? '').join(''),
+    tokensIn: Number(data.usage?.input_tokens ?? 0) || 0,
+    tokensOut: Number(data.usage?.output_tokens ?? 0) || 0,
+  };
 }
 
 /** 直连 models 表构造非流式 LLM 调用（OpenAI / Anthropic 双协议）。 */
@@ -199,9 +212,13 @@ export function makeDirectLlm(): LlmCall {
       try {
         const timeout = AbortSignal.timeout(input.timeoutMs ?? 120_000);
         const signal = input.signal ? combineSignals(input.signal, timeout) : timeout;
-        const text = m.protocol === 'anthropic'
+        const r = m.protocol === 'anthropic'
           ? await callAnthropic(m, input, signal)
           : await callOpenAi(m, input, signal);
+        // 失败尝试的 tokens 也累计（模型已经烧了额度，预算必须算上）
+        tokensIn += r.tokensIn;
+        tokensOut += r.tokensOut;
+        const text = r.text;
         if (text.trim()) {
           const latencyMs = Date.now() - t0;
           const toksIn = tokensIn || undefined;

@@ -1,6 +1,6 @@
 // 统一埋点安装（P0-3）：LLM 调用 → 指标计数器。
 // 与 events.ts 的 agent_events 链路追踪**并存**（llmCore 支持多消费者，互不覆盖）。
-// index.ts（DSH 插件）与 standalone.ts（独立服务器）启动时与 installLlmTracing() 并列调用。
+// standalone.ts（独立服务器/桌面端）启动时与 installLlmTracing() 并列调用。
 import { addLlmTraceHook } from './llmCore.js';
 import { llmCalls, llmTokens } from './metrics.js';
 export function installTelemetry() {

@@ -1,4 +1,4 @@
-// HTTP API 层：把业务 API 挂到 DSH 的 ctx.webServer（原生 node:http handler）
+// HTTP API 层：业务 API 的原生 node:http handler（独立服务器与桌面端共用）
 // 提供 mini router：method + 路径模式匹配 / query / JSON body / 统一错误响应
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import fs from 'node:fs';
@@ -456,7 +456,7 @@ export function httpErrorPayload(statusCode: number, e: unknown, ref = randomUUI
   return { error: detail, message: detail, statusCode };
 }
 
-/** 组装 API 分发 handler（挂到 ctx.webServer） */
+/** 组装 API 分发 handler（独立服务器与桌面端共用） */
 export function makeApiHandler(llm: LlmCall): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   defineRoutes(llm);
   return async (req, res) => {
@@ -770,7 +770,7 @@ function defineRoutes(llm: LlmCall): void {
 
   // ---- R0：目录引导状态 ----
   //
-  // 让三个端（DSH 插件 / 独立 Web / 桌面端）都能自证"内置的三方库测试表导进来没有"：
+  // 让两个端（独立 Web / 桌面端）都能自证"内置的三方库测试表导进来没有"：
   // 349 行的表少一行没人会发现，所以问题行必须带行号原样透出。
   // 路由是静态段，匹配器静态优先（两遍扫描），不会被 /libraries/:id 捕获。
   route('GET', '/libraries/catalog', async () => {

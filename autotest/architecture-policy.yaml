@@ -34,20 +34,16 @@ modules:
       - name: api
         roots: [dsh-autotest/src/api]
     layerOrder: [db, services, api]
-    # 入口文件允许跨层组合（插件装配 / 独立服务器装配 / 静态服务）
+    # 入口文件允许跨层组合（独立服务器装配 / 静态服务；DSH 插件入口已移除）
     entrypoints:
-      - dsh-autotest/src/index.ts
       - dsh-autotest/src/standalone.ts
       - dsh-autotest/src/static.ts
-      - dsh-autotest/src/client/**
 
 rules:
   dshDecoupling:
     description: 白名单外零 @deepseek-ai/* import（否则独立版/桌面端缺依赖起不来）
     allow:
-      - dsh-autotest/src/index.ts                 # DSH 插件入口（Cordis apply）
-      - dsh-autotest/src/client/**                # DSH GUI 浏览器侧插件（不随独立版分发）
-      - dsh-autotest/src/services/llmHarness.ts   # ctx.llm 适配层（DSH 专属，入口二选一）
+      # 2026-12：DSH 插件版已移除，白名单为空（独立版/桌面端不依赖 @deepseek-ai/*）
 
   layering:
     description: db → services → api 下层不准静态引用上层；动态 import 例外（connection.ts 用它打破 settings 循环）

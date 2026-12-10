@@ -56,11 +56,7 @@ const YAML_WHITELIST = (() => {
   if (!block) return null;
   return [...block[1].matchAll(/-\s+(\S+)/g)].map((m) => m[1]);
 })();
-const SCRIPT_WHITELIST = [
-  'dsh-autotest/src/index.ts',
-  'dsh-autotest/src/client/**',
-  'dsh-autotest/src/services/llmHarness.ts',
-];
+const SCRIPT_WHITELIST = []; // 2026-12：DSH 插件版移除后白名单为空（与 architecture-policy.yaml 同步）
 check(YAML_WHITELIST !== null, 'architecture-policy.yaml 存在且含 dshDecoupling 白名单', String(policyFile));
 check(
   YAML_WHITELIST !== null && JSON.stringify([...YAML_WHITELIST].sort()) === JSON.stringify([...SCRIPT_WHITELIST].sort()),

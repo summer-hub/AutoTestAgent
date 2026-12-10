@@ -2,7 +2,7 @@
 // 纯 node:http handler，带路径穿越防护与 MIME 映射；找不到文件返回 404。
 //
 // 两种用法：
-//  - DSH 插件（默认参数）：prefix='/autotest-web'，无 SPA、无预压缩（与历史行为一致）；
+//  - 默认参数（历史兼容）：prefix='/autotest-web'，无 SPA、无预压缩；
 //  - 独立服务器（standalone.ts）：prefix='' + spa + gzip + immutable，
 //    服务 build:standalone 产物（dist/web，同目录附带 .gz 预压缩文件）。
 import { createReadStream, existsSync, statSync } from 'node:fs';
@@ -32,7 +32,7 @@ const MIME: Record<string, string> = {
 const TEXT_MIME = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.map']);
 
 export interface StaticOptions {
-  /** 挂载前缀；默认 '/autotest-web'（DSH 插件现状）。独立版传 '' 表示站点根。 */
+  /** 挂载前缀；默认 '/autotest-web'（历史兼容）。独立版/桌面端传 '' 表示站点根。 */
   prefix?: string;
   /** 单页应用回退：文件不存在时回 index.html（hash 路由深链接需要）。默认 false。 */
   spa?: boolean;

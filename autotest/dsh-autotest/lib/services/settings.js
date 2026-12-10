@@ -46,7 +46,7 @@ export const SETTING_DEFAULTS = {
     'libraries.xlsxPath': '', // 留空 = <数据目录>/三方库测试表.xlsx；相对路径按数据目录解析
     // ---- 服务器化 ----
     'db.mysqlUrl': '',
-    // ---- 认证与 RBAC（企业级 P0-1；默认关闭保持既有部署/DSH 插件零感知）----
+    // ---- 认证与 RBAC（企业级 P0-1；默认关闭保持既有部署零感知）----
     'auth.enabled': false, // 开启后所有业务 API 要求 Authorization: Bearer <apiKey>
     'auth.allowLocalBypass': true, // 本机回环请求免 Key（桌面端/本地开发/DSH 本机形态不受影响）
     // ---- 测试基线与追溯（B1/B2/B3，设计：docs/设计-独立版产品化与测试基线追溯.md §18.2）----

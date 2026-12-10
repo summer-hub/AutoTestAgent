@@ -381,7 +381,7 @@ export function httpErrorPayload(statusCode, e, ref = randomUUID().slice(0, 8)) 
     const detail = e?.message ?? String(e);
     return { error: detail, message: detail, statusCode };
 }
-/** 组装 API 分发 handler（挂到 ctx.webServer） */
+/** 组装 API 分发 handler（独立服务器与桌面端共用） */
 export function makeApiHandler(llm) {
     defineRoutes(llm);
     return async (req, res) => {
@@ -702,7 +702,7 @@ function defineRoutes(llm) {
     });
     // ---- R0：目录引导状态 ----
     //
-    // 让三个端（DSH 插件 / 独立 Web / 桌面端）都能自证"内置的三方库测试表导进来没有"：
+    // 让两个端（独立 Web / 桌面端）都能自证"内置的三方库测试表导进来没有"：
     // 349 行的表少一行没人会发现，所以问题行必须带行号原样透出。
     // 路由是静态段，匹配器静态优先（两遍扫描），不会被 /libraries/:id 捕获。
     route('GET', '/libraries/catalog', async () => {

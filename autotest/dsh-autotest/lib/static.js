@@ -2,7 +2,7 @@
 // 纯 node:http handler，带路径穿越防护与 MIME 映射；找不到文件返回 404。
 //
 // 两种用法：
-//  - DSH 插件（默认参数）：prefix='/autotest-web'，无 SPA、无预压缩（与历史行为一致）；
+//  - 默认参数（历史兼容）：prefix='/autotest-web'，无 SPA、无预压缩；
 //  - 独立服务器（standalone.ts）：prefix='' + spa + gzip + immutable，
 //    服务 build:standalone 产物（dist/web，同目录附带 .gz 预压缩文件）。
 import { createReadStream, existsSync, statSync } from 'node:fs';

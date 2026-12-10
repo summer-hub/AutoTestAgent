@@ -18,5 +18,5 @@ export declare function httpErrorPayload(statusCode: number, e: unknown, ref?: s
     statusCode: number;
     ref?: string;
 };
-/** 组装 API 分发 handler（挂到 ctx.webServer） */
+/** 组装 API 分发 handler（独立服务器与桌面端共用） */
 export declare function makeApiHandler(llm: LlmCall): (req: IncomingMessage, res: ServerResponse) => Promise<void>;
