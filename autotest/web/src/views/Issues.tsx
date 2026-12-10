@@ -170,19 +170,22 @@ export default function IssuePage({ fixedLibraryId }: { fixedLibraryId?: number 
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div>
-          <div className="page-title" style={{ marginBottom: 0 }}>问题归因</div>
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">问题归因</h1>
           <div className="page-desc">
             对用例的疑问 → AI 克隆工程定位根因 → 自测试 → 人工验收
             {tickets && <span className="muted"> · 共 {items.length} 单 · 待处理 {openCount}</span>}
           </div>
         </div>
-        <div style={{ flex: 1 }} />
-        {([['all', '全部'], ['open', '待处理'], ['accepted', '已通过']] as const).map(([k, label]) => (
-          <button key={k} className={`btn sm ${filter === k ? 'primary' : ''}`} onClick={() => setFilter(k)}>{label}</button>
-        ))}
-        <button className="btn sm" onClick={load}>刷新</button>
+        <div className="page-head-actions">
+          <div className="tk-seg">
+            {([['all', '全部'], ['open', '待处理'], ['accepted', '已通过']] as const).map(([k, label]) => (
+              <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{label}</button>
+            ))}
+          </div>
+          <button className="btn sm" onClick={load}>刷新</button>
+        </div>
       </div>
 
       {error && <div className="error">{error}</div>}
@@ -190,57 +193,67 @@ export default function IssuePage({ fixedLibraryId }: { fixedLibraryId?: number 
 
       <div style={{ display: 'flex', gap: 12, marginTop: 12, alignItems: 'flex-start' }}>
         {/* 左：工单列表 */}
-        <div style={{ width: 340, flexShrink: 0 }}>
-          {items.length === 0 && <div className="card muted">还没有问题工单。到「测试用例」页对某条用例填写「问题现象」即可发起。</div>}
-          {items.map((t) => (
-            <div
-              key={t.id}
-              className="card"
-              style={{
-                marginBottom: 8, cursor: 'pointer',
-                borderColor: selected?.id === t.id ? 'var(--accent-dim)' : undefined,
-              }}
-              onClick={() => void open(t.id)}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <b className="mono" style={{ fontSize: 12 }}>{t.ticketNo}</b>
-                <span className={`tag ${STATUS_TAG[t.status] ?? 'gray'}`}>{STATUS_LABEL[t.status] ?? t.status}</span>
-                <div style={{ flex: 1 }} />
-                <span className="muted" style={{ fontSize: 10.5 }}>用例 #{t.caseId}</span>
-              </div>
-              <div style={{ fontSize: 12, marginTop: 4 }}>{t.symptom.slice(0, 80)}{t.symptom.length > 80 ? '…' : ''}</div>
-              {t.rootCause && (
-                isLegacyRuleCause(t) ? (
-                  // 遗留降级产物：不能和一个正常 LLM 结论共用同一套中性文案
-                  <div style={{ fontSize: 10.5, marginTop: 3, color: 'var(--red, #e5534b)' }}
-                    title="改造前的降级产物：只罗列了线索，没有做根因推断，请重新分析">
-                    历史降级结论 · 非根因 · 建议重新分析
+        <section className="tk-panel" style={{ width: 340, flexShrink: 0 }}>
+          <div className="tk-panel-head">
+            <span className="label">01 / Tickets</span>
+            <span className="aside">{items.length} 单</span>
+          </div>
+          {items.length === 0 ? (
+            <div className="loading">还没有问题工单。到「测试用例」页对某条用例填写「问题现象」即可发起。</div>
+          ) : (
+            <div className="tk-list">
+              {items.map((t) => (
+                <div
+                  key={t.id}
+                  className="tk-row dense"
+                  style={{
+                    cursor: 'pointer',
+                    gridTemplateColumns: 'minmax(0, 1fr)',
+                    borderLeft: selected?.id === t.id ? '2px solid var(--tk-ink)' : '2px solid transparent',
+                  }}
+                  onClick={() => void open(t.id)}
+                >
+                  <div className="body">
+                    <b>
+                      {t.ticketNo}
+                      <span className={`tag ${STATUS_TAG[t.status] ?? 'gray'}`} style={{ marginLeft: 8 }}>{STATUS_LABEL[t.status] ?? t.status}</span>
+                      <span className="muted" style={{ marginLeft: 8, fontSize: 10.5, fontWeight: 400 }}>用例 #{t.caseId}</span>
+                    </b>
+                    <div className="meta" style={{ whiteSpace: 'normal' }}>{t.symptom.slice(0, 80)}{t.symptom.length > 80 ? '…' : ''}</div>
+                    {t.rootCause && (
+                      isLegacyRuleCause(t) ? (
+                        // 遗留降级产物：不能和一个正常 LLM 结论共用同一套中性文案
+                        <div className="note" style={{ color: 'var(--red)' }} title="改造前的降级产物：只罗列了线索，没有做根因推断，请重新分析">
+                          历史降级结论 · 非根因 · 建议重新分析
+                        </div>
+                      ) : (
+                        <div className="meta">置信度 {t.rootCause.confidence} · 证据 {t.rootCause.evidence.length} 条 · LLM</div>
+                      )
+                    )}
                   </div>
-                ) : (
-                  <div className="muted" style={{ fontSize: 10.5, marginTop: 3 }}>
-                    置信度 {t.rootCause.confidence} · 证据 {t.rootCause.evidence.length} 条 · LLM
-                  </div>
-                )
-              )}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+        </section>
 
         {/* 右：工单详情 */}
         <div style={{ flex: 1, minWidth: 0 }}>
-          {!selected && <div className="card muted">选择左侧工单查看详情。</div>}
+          {!selected && <div className="tk-panel muted" style={{ padding: 16 }}>选择左侧工单查看详情。</div>}
           {selected && (
             <>
-              <div className="card">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <b className="mono">{selected.ticketNo}</b>
+              <section className="tk-panel">
+                <div className="tk-panel-head">
+                  <span className="label">02 / Detail</span>
+                  <span className="t mono">{selected.ticketNo}</span>
                   <span className={`tag ${STATUS_TAG[selected.status] ?? 'gray'}`}>{STATUS_LABEL[selected.status] ?? selected.status}</span>
-                  {/* B3 归因标签：主结论（人工修正后覆盖 LLM 结论） */}
                   <span className={`tag ${ATTRIBUTION_TAG[selected.attribution] ?? 'gray'}`} title={selected.attributionReason || undefined}>
                     归因：{ATTRIBUTION_LABEL[selected.attribution] ?? selected.attribution}
                   </span>
-                  <span className="muted" style={{ fontSize: 11.5 }}>用例 #{selected.caseId} · 创建于 {selected.createdAt}</span>
-                  <div style={{ flex: 1 }} />
+                  <span className="aside">用例 #{selected.caseId} · 创建于 {selected.createdAt}</span>
+                </div>
+                <div className="tk-panel-body">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   {/* B3 报告动作：有报告 → 下载/重生成；无报告但有根因 → 生成 */}
                   {reportInfo && (
                     <>
@@ -298,7 +311,8 @@ export default function IssuePage({ fixedLibraryId }: { fixedLibraryId?: number 
                     )}
                   </div>
                 )}
-              </div>
+                </div>
+              </section>
 
               {/* 根因卡片 */}
               {selected.rootCause && (
