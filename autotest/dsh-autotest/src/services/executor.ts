@@ -18,6 +18,7 @@ import { planLibraryCases, samplePlan } from './casePlan.js';
 import { buildCoverageMatrix, loadTraversalEvidence } from './coverageMatrix.js';
 import { linkCasesForLibrary, linkCaseToSymbols, loadLinksBySymbol, renderLinkReport, isDraftCase } from './caseLink.js';
 import { validateOracles, type Oracle } from './oracle.js';
+import { formatCaseNo, isUniqueViolation, nextCaseSeq } from './caseNumbering.js';
 import { bindCaseScript, markBindingStaleOnCaseBump } from './scriptBinding.js';
 import { injectForStage } from './knowledge.js';
 import { bindingTraceLine, resolveBinding } from './agentBinding.js';
@@ -663,17 +664,32 @@ export async function insertDraftCases(libraryId: number, rows: DraftCase[], not
   const t = now();
   const created: Array<{ id: number; caseNo: string; name: string; steps: string[] }> = [];
   await db.transaction(async () => {
-    let n = 0;
-    const count = (await db.prepare('SELECT COUNT(*) AS n FROM cases WHERE library_id = ?').get<{ n: number }>(libraryId)) ?? { n: 0 };
     const maxCases = maxOverride ?? getSetting('agent.maxCasesPerTask', 20);
+    // 序号按「已有 C-AI-* 的最大序号 + 1」算，而不是 COUNT(*) + 1：
+    // 删过用例后 COUNT 会回退，导致新编号复用旧编号、撞 UNIQUE(library_id, case_no) 整批回滚。
+    const existingNos = (await db.prepare('SELECT case_no FROM cases WHERE library_id = ?').all<{ case_no: string }>(libraryId))
+      .map((r) => r.case_no);
+    let seq = nextCaseSeq(existingNos, 'C-AI-');
     for (const r of rows.slice(0, maxCases)) {
-      const caseNo = `C-AI-${String(count.n + ++n).padStart(3, '0')}`;
-      const res = await db.prepare(`INSERT INTO cases (library_id, case_no, name, source, precondition, steps, expected, status, script_status, current_version, api_symbol_id, scenario_kind, priority, oracle_json, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, '待确认', '未绑定', 1, ?, ?, ?, ?, ?, ?)`).run(
-        libraryId, caseNo, r.name, r.source || 'AI 生成', r.precondition, JSON.stringify(r.steps), r.expected,
-        r.apiSymbolId ?? null, r.scenarioKind ?? 'happy', r.priority ?? 'P1', JSON.stringify(r.oracles ?? []), t, t,
-      );
-      const caseId = Number(res.lastInsertRowid);
+      let caseNo = formatCaseNo('C-AI-', seq++);
+      // 并发/历史脏数据下仍可能撞键：重算一次再插，最多 3 次
+      let res: { lastInsertRowid: number | bigint } | null = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          res = await db.prepare(`INSERT INTO cases (library_id, case_no, name, source, precondition, steps, expected, status, script_status, current_version, api_symbol_id, scenario_kind, priority, oracle_json, demo_patch_json, symptom, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, '待确认', '未绑定', 1, ?, ?, ?, ?, '[]', '', ?, ?)`).run(
+            libraryId, caseNo, r.name, r.source || 'AI 生成', r.precondition, JSON.stringify(r.steps), r.expected,
+            r.apiSymbolId ?? null, r.scenarioKind ?? 'happy', r.priority ?? 'P1', JSON.stringify(r.oracles ?? []), t, t,
+          );
+          break;
+        } catch (e) {
+          if (!isUniqueViolation(e) || attempt === 2) throw e;
+          const again = (await db.prepare('SELECT case_no FROM cases WHERE library_id = ?').all<{ case_no: string }>(libraryId))
+            .map((x) => x.case_no);
+          caseNo = formatCaseNo('C-AI-', nextCaseSeq(again, 'C-AI-'));
+        }
+      }
+      const caseId = Number(res!.lastInsertRowid);
       await db.prepare(`INSERT INTO case_versions (case_id, version, snapshot, change_note, author, author_type, created_at)
         VALUES (?, 1, ?, ?, 'AI 用例生成 Agent', 'ai', ?)`).run(caseId, JSON.stringify({
         id: caseId, libraryId, caseNo, name: r.name, source: r.source || 'AI 生成',

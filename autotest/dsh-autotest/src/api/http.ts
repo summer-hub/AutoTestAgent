@@ -87,6 +87,7 @@ import {
   generateIssueReport, getReport, getReportByIssue, getReportMarkdown, listReports,
 } from '../services/analysisReport.js';
 import { bindCaseScript, confirmBinding, listBindings, refreshBindingStatuses, unbindCaseScript } from '../services/scriptBinding.js';
+import { formatCaseNo, nextCaseSeq } from '../services/caseNumbering.js';
 import {
   canConfirm, loadEntriesFromDisk, rebuildIndex, renderInjection, retrieve, saveEntry, wikiRoot, sediteFromQueue, type KnowledgeEntry, type KnowledgeStatus,
 } from '../services/knowledge.js';
@@ -2092,16 +2093,25 @@ function defineRoutes(llm: LlmCall): void {
   });
 
   route('POST', '/cases', async ({ body }) => {
-    const b = body as { libraryId?: number; caseNo?: string; name?: string; source?: string; precondition?: string; steps?: string[]; expected?: string; dtsUrl?: string; status?: string };
+    const b = body as {
+      libraryId?: number; caseNo?: string; name?: string; source?: string; precondition?: string;
+      steps?: string[]; expected?: string; dtsUrl?: string; status?: string;
+      oracles?: unknown; demoPatch?: unknown; symptom?: string;
+    };
     if (!b.libraryId || !b.caseNo || !b.name) throw Object.assign(new Error('libraryId / caseNo / name 必填'), { statusCode: 400 });
     const db = getDb();
     const t = now();
     const created = await db.transaction(async () => {
       const steps = normalizeStepsInput(b.steps) ?? [];
-      const res = await db.prepare(`INSERT INTO cases (library_id, case_no, name, source, precondition, steps, expected, status, script_status, dts_url, current_version, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, '未绑定', ?, 1, ?, ?)`).run(
+      // 批次 3：MySQL 侧这三列是 TEXT/BLOB NOT NULL 且没有 DEFAULT（TEXT 在 MySQL 8.0.13 之前
+      // 不允许字面量默认值），INSERT 省略它们会报 1364。以前只有 SQLite 能跑通，
+      // 切到 MySQL 后「建用例/导入/生成」全链路失败。这里显式提供值，两栈行为一致。
+      const res = await db.prepare(`INSERT INTO cases (library_id, case_no, name, source, precondition, steps, expected, status, script_status, dts_url, oracle_json, demo_patch_json, symptom, current_version, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, '未绑定', ?, ?, ?, ?, 1, ?, ?)`).run(
         b.libraryId, b.caseNo, b.name, b.source ?? '新需求引入', b.precondition ?? '', JSON.stringify(steps),
-        b.expected ?? '', b.status ?? '未执行', b.dtsUrl ?? '', t, t,
+        b.expected ?? '', b.status ?? '未执行', b.dtsUrl ?? '',
+        JSON.stringify(b.oracles ?? []), JSON.stringify(b.demoPatch ?? []), String(b.symptom ?? ''),
+        t, t,
       );
       const caseId = Number(res.lastInsertRowid);
       await db.prepare(`INSERT INTO case_versions (case_id, version, snapshot, change_note, author, author_type, created_at)
@@ -2309,12 +2319,14 @@ function defineRoutes(llm: LlmCall): void {
     const errors: string[] = [];
     let imported = 0;
     let skipped = 0;
-    const countRow = (await db.prepare('SELECT COUNT(*) AS n FROM cases WHERE library_id = ?').get<{ n: number }>(libraryId)) ?? { n: 0 };
-    let seq = countRow.n;
+    // 批次 3：序号按「已有 C-IMP-* 的最大序号 + 1」算（COUNT(*) 在删过用例后会回退 → 撞唯一键）
+    const existingImpNos = (await db.prepare('SELECT case_no FROM cases WHERE library_id = ?').all<{ case_no: string }>(libraryId))
+      .map((r) => r.case_no);
+    let seq = nextCaseSeq(existingImpNos, 'C-IMP-') - 1;
 
     await db.transaction(async () => {
-      const insertCase = db.prepare(`INSERT INTO cases (library_id, case_no, name, source, precondition, steps, expected, status, script_status, current_version, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`);
+      const insertCase = db.prepare(`INSERT INTO cases (library_id, case_no, name, source, precondition, steps, expected, status, script_status, oracle_json, demo_patch_json, symptom, current_version, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', '[]', '', 1, ?, ?)`);
       const insertVer = db.prepare(`INSERT INTO case_versions (case_id, version, snapshot, change_note, author, author_type, created_at)
         VALUES (?, 1, ?, 'Excel 导入初始创建', 'Excel 导入', 'human', ?)`);
       for (let ri = 0; ri < raw.length; ri++) {
@@ -2322,7 +2334,7 @@ function defineRoutes(llm: LlmCall): void {
         const norm = normalizeCaseRow(row);
         if (!norm.name) { skipped++; continue; }
         try {
-          const caseNo = norm.caseNo || `C-IMP-${String(++seq).padStart(4, '0')}`;
+          const caseNo = norm.caseNo || formatCaseNo('C-IMP-', ++seq, 4);
           const steps = norm.steps;
           const res = await insertCase.run(libraryId, caseNo, norm.name, norm.source ?? '新需求引入', norm.precondition ?? '',
             JSON.stringify(steps), norm.expected ?? '', norm.status ?? '未执行', norm.scriptStatus ?? '未绑定', t, t);
