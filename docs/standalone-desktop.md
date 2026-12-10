@@ -153,15 +153,27 @@ npm run dev          # tauri dev：编译 debug + 拉起服务器 + 开窗口
 ```bash
 cd autotest/desktop
 npm run build
-# 内部三步：
+# 内部步骤：
 #   1. build:web        构建独立版前端（dist/web）
-#   2. stage:server     把 lib/dist/生产 node_modules 装进 src-tauri/resources/server
+#   2. stage:server     把 lib/dist/生产 node_modules/纳管技能装进 src-tauri/resources/server
 #                        —— 用随包的 node 执行 npm install，保证 better-sqlite3 ABI 一致
-#   3. tauri build      release 编译 + NSIS 打包
+#                        —— 技能只复制 skills-lock.json 里的纳管技能（本地额外的技能包不进安装包）
+#   3. clean-staged-server  清掉 target/<profile>/server（tauri 资源复制是覆盖不是镜像，
+#                        不清会残留上一次构建的文件，比如已删掉的技能包）
+#   4. tauri build      release 编译 + NSIS 打包
 # 产物：src-tauri/target/release/bundle/nsis/AutoTest_1.0.0-rc.1_x64-setup.exe
 ```
 
-首次构建前置：`node scripts/fetch-node.mjs`（下载 Node 22 sidecar 到 `src-tauri/bin/`，已随流程自动执行过一次；重装环境时需重跑）。
+**构建前置**（缺一不可）：
+
+1. **Node ≥ 20**（构建脚本与前端）；
+2. **Rust 工具链**：rustup + MSVC 目标（`winget install Rustlang.Rustup && rustup default stable-msvc`）；
+   `tauri build` 依赖 `cargo`/`rustc`，缺失时会在 `cargo metadata` 处直接失败；
+3. **MSVC C++ 生成工具**（Visual Studio Build Tools 的「使用 C++ 的桌面开发」工作负载）；
+4. Node 22 sidecar：`node scripts/fetch-node.mjs`（下载 Node 22 到 `src-tauri/bin/`；重装环境时需重跑）。
+
+只做冒烟（不打包 NSIS）：`npm run build:fast`（同上前 3 步 + `tauri build --no-bundle`，产出 `target/release/autotest-desktop.exe`）。
+
 
 ### 4. 分发注意
 

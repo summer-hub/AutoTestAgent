@@ -43,9 +43,26 @@ await writeFile(join(outDir, 'package.json'), JSON.stringify(pkg, null, 2));
 
 // 1b. 技能包（SKILL.md + 锁文件）：服务端 skillsRoot() 优先解析 <包根>/skills，
 //     即这里的 resources/server/skills——桌面端 AI 任务因此能读到技能，且启动时校验锁。
+//     只复制 skills-lock.json 里的**纳管技能**：skills/ 下可能还有本地安装的第三方技能包
+//     （曾出现 14 个 hmos-*、约 95MB、深路径超过 Windows MAX_PATH 导致打包复制失败），
+//     它们不是产品依赖，不该进安装包；锁文件本身带 managed 字段，运行时校验范围一致。
 if (existsSync(join(skillsSrc, 'skills-lock.json'))) {
-  await cp(skillsSrc, join(outDir, 'skills'), { recursive: true });
-  console.log('[stage] skills/ 已随包分发（含 skills-lock.json，启动时校验）');
+  const outSkills = join(outDir, 'skills');
+  await mkdir(outSkills, { recursive: true });
+  await cp(join(skillsSrc, 'skills-lock.json'), join(outSkills, 'skills-lock.json'));
+  const managedFile = join(skillsSrc, 'skills.managed.json');
+  if (existsSync(managedFile)) await cp(managedFile, join(outSkills, 'skills.managed.json'));
+  let lock = {};
+  try { lock = JSON.parse(await readFile(join(skillsSrc, 'skills-lock.json'), 'utf8')); } catch { lock = {}; }
+  const managed = Array.isArray(lock.managed) && lock.managed.length > 0 ? lock.managed : Object.keys(lock.skills ?? {});
+  let copied = 0;
+  for (const name of managed) {
+    const dir = join(skillsSrc, name);
+    if (!existsSync(dir)) { console.warn(`[stage] ⚠️ 纳管技能缺目录（锁文件与磁盘不一致）：${name}`); continue; }
+    await cp(dir, join(outSkills, name), { recursive: true });
+    copied += 1;
+  }
+  console.log(`[stage] skills/ 已随包分发：${copied}/${managed.length} 个纳管技能 + skills-lock.json（启动时校验）`);
 } else {
   console.warn('[stage] ⚠️ 未找到 skills/skills-lock.json——桌面端将不含技能包（AI 任务引用 SKILL.md 会落空）。请在仓库根执行 node scripts/gen-skills-lock.mjs');
 }
