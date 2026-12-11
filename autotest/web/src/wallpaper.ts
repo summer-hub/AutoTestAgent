@@ -2,13 +2,22 @@
 //
 // ToolKnit 原版是完整主题运行时：壁纸开关 + 预设/本地上传 + 深浅主题通用 + 文字对比度自适应。
 // AutoTest 这次只移植设计语言，没带背景子系统；这里补一套等价但更轻的实现：
-//   · 三个内置预设（山景图 / 纸纹 / 墨格）+ 本地上传图片（自动缩放压缩后存 localStorage）
+//   · 四个内置预设（山景图 / 纸纹 / 墨格 / 暮色）+ 本地上传图片（自动缩放压缩后存 localStorage）
 //   · 深浅色都可开；「强度」控制壁纸层不透明度（越低越接近纯色底，保证可读性）
 //   · 通过 <html data-wallpaper> + CSS 变量驱动，背景层是 body 下的一张固定图层
+//
+// 预设颜色的关键约定（第一版踩过的坑）：
+//   渐变里**不能写死 rgba(255,255,255,...)**——深色底上白线要 0.03 的 alpha 才看得见，
+//   等于隐形；而且写死白色后主题色/浅色模式完全不起作用。
+//   现在一律用 color-mix(in srgb, var(--tk-ink) N%, transparent)：
+//     · --tk-ink 随深浅模式翻转 → 浅色模式是深线、深色模式是浅线，两边都看得见；
+//     · 自定义属性在 :root 上按「计算值」解析 var()，主题一变就重算，不用重设壁纸。
+import type { WallpaperPresetId } from './wallpaperTypes';
+
+export type { WallpaperPresetId };
+
 // 持久化：localStorage autotest.wallpaper.v1（纯前端，不上传服务端）。
 const WALLPAPER_STORAGE_KEY = 'autotest.wallpaper.v1';
-
-export type WallpaperPresetId = 'mountain' | 'paper' | 'grid' | 'custom';
 
 export interface WallpaperState {
   on: boolean;
@@ -24,32 +33,61 @@ export const DEFAULT_WALLPAPER: WallpaperState = { on: false, preset: 'mountain'
 export interface WallpaperPreset {
   id: WallpaperPresetId;
   label: string;
-  /** CSS background-image 值（预设可直接用于缩略图与背景层） */
+  /** 背景层用的 background-image（整屏构图） */
   image: string;
-  hint?: string;
+  /** 缩略图用的 background-image（小尺寸构图，缩略图框只有 ~50px） */
+  thumb: string;
+  /** 是否为照片类（照片需要更重的压暗遮罩） */
+  photo?: boolean;
 }
 
-/** 内置预设：山景（ToolKnit 默认壁纸）、纸纹、墨格（纯 CSS，不占体积）。 */
+/**
+ * 内置预设。
+ *   山景 = ToolKnit 默认壁纸；纸纹/墨格 = 纸面与网格纹理；暮色 = 跟随主题色的柔光。
+ *   纹理类一律用 --tk-ink 混色（深浅模式自适应），暮色用 --accent（主题色切换立刻可见）。
+ */
 export const WALLPAPER_PRESETS: WallpaperPreset[] = [
-  { id: 'mountain', label: '山景', hint: '默认', image: 'url("/wallpapers/default-mountain.jpg")' },
+  {
+    id: 'mountain',
+    label: '山景',
+    image: 'url("/wallpapers/default-mountain.jpg")',
+    thumb: 'url("/wallpapers/default-mountain.jpg")',
+    photo: true,
+  },
   {
     id: 'paper',
     label: '纸纹',
     image:
-      'radial-gradient(1200px 600px at 18% 12%, rgba(255,255,255,.06), transparent 62%),' +
-      'repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, transparent 1px 3px),' +
-      'repeating-linear-gradient(90deg, rgba(255,255,255,.016) 0 1px, transparent 1px 4px)',
+      'repeating-linear-gradient(0deg, color-mix(in srgb, var(--tk-ink) 22%, transparent) 0 1px, transparent 1px 4px),' +
+      'repeating-linear-gradient(90deg, color-mix(in srgb, var(--tk-ink) 16%, transparent) 0 1px, transparent 1px 5px)',
+    thumb:
+      'repeating-linear-gradient(0deg, color-mix(in srgb, var(--tk-ink) 40%, transparent) 0 1px, transparent 1px 4px),' +
+      'repeating-linear-gradient(90deg, color-mix(in srgb, var(--tk-ink) 30%, transparent) 0 1px, transparent 1px 5px)',
   },
   {
     id: 'grid',
     label: '墨格',
+    // 必须用 repeating-linear-gradient：普通 linear-gradient 只在起点画一条线，铺不出网格
     image:
-      'linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),' +
-      'linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px)',
+      'repeating-linear-gradient(0deg, color-mix(in srgb, var(--tk-ink) 26%, transparent) 0 1px, transparent 1px 32px),' +
+      'repeating-linear-gradient(90deg, color-mix(in srgb, var(--tk-ink) 26%, transparent) 0 1px, transparent 1px 32px)',
+    thumb:
+      'repeating-linear-gradient(0deg, color-mix(in srgb, var(--tk-ink) 46%, transparent) 0 1px, transparent 1px 9px),' +
+      'repeating-linear-gradient(90deg, color-mix(in srgb, var(--tk-ink) 46%, transparent) 0 1px, transparent 1px 9px)',
+  },
+  {
+    id: 'dusk',
+    label: '暮色',
+    image:
+      'radial-gradient(120% 85% at 10% 0%, color-mix(in srgb, var(--accent) 65%, transparent), transparent 60%),' +
+      'radial-gradient(100% 75% at 92% 96%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 62%)',
+    thumb:
+      'radial-gradient(72% 72% at 22% 16%, color-mix(in srgb, var(--accent) 95%, transparent), transparent 72%),' +
+      'radial-gradient(72% 72% at 84% 88%, color-mix(in srgb, var(--accent) 60%, transparent), transparent 72%)',
   },
 ];
 
-const PRESET_IDS: WallpaperPresetId[] = ['mountain', 'paper', 'grid', 'custom'];
+const PRESET_IDS: WallpaperPresetId[] = ['mountain', 'paper', 'grid', 'dusk', 'custom'];
 
 /** 读取本地壁纸（坏数据/越界值一律回退默认）。 */
 export function loadWallpaper(): WallpaperState {
@@ -77,6 +115,11 @@ export function wallpaperImage(state: WallpaperState): string {
     return state.customSrc ? `url("${state.customSrc}")` : WALLPAPER_PRESETS[0].image;
   }
   return WALLPAPER_PRESETS.find((p) => p.id === state.preset)?.image ?? WALLPAPER_PRESETS[0].image;
+}
+
+/** 预设查找（外部按 id 取缩略图/文案）。 */
+export function presetById(id: WallpaperPresetId): WallpaperPreset | undefined {
+  return WALLPAPER_PRESETS.find((p) => p.id === id);
 }
 
 /** 确保 body 下有且只有一张壁纸图层（z-index 在 #root 之下）。 */
@@ -112,11 +155,6 @@ export function applyWallpaper(state: WallpaperState): void {
   try {
     localStorage.setItem(WALLPAPER_STORAGE_KEY, JSON.stringify(state));
   } catch { /* 隐私模式：忽略 */ }
-}
-
-/** 默认预设（不自动开启，用户显式启用）。 */
-export function presetById(id: WallpaperPresetId): WallpaperPreset | undefined {
-  return WALLPAPER_PRESETS.find((p) => p.id === id);
 }
 
 /**

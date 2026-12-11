@@ -21,6 +21,7 @@
     "verify:tabbar": "node scripts/browser-test/verify-tabbar.mjs",
     "verify:pull-entry": "node scripts/browser-test/verify-pull-entry.mjs",
     "verify:theme": "node scripts/browser-test/verify-theme.mjs",
+    "verify:wallpaper": "node scripts/browser-test/verify-wallpaper.mjs",
     "verify:workspace": "node scripts/browser-test/verify-workspace.mjs",
     "shot": "node scripts/browser-test/shot.mjs"
   },

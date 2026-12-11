@@ -1015,7 +1015,14 @@ html[data-wallpaper="on"] #tk-wallpaper { display: block; }
 }
 #tk-wallpaper::after {
   content: ''; position: absolute; inset: 0;
-  /* 压暗遮罩：保证正文在任何壁纸上都够对比（ToolKnit 用对比度自适应，这里用更轻的遮罩） */
+  /* 纹理类壁纸自带对比，压暗罩很轻，否则纹理会被吃掉 */
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--tk-bg) 8%, transparent),
+    color-mix(in srgb, var(--tk-bg) 26%, transparent));
+}
+/* 照片类壁纸需要更重的遮罩，保证正文对比度 */
+html[data-wallpaper="on"][data-wallpaper-preset="mountain"] #tk-wallpaper::after,
+html[data-wallpaper="on"][data-wallpaper-preset="custom"] #tk-wallpaper::after {
   background:
     radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--tk-bg) 30%, transparent), transparent 70%),
     linear-gradient(180deg,
@@ -1036,7 +1043,7 @@ html[data-wallpaper="on"] .sidebar {
 }
 
 /* ---- 主题浮层里的壁纸控件 ---- */
-.theme-pop { width: 268px; }
+.theme-pop { width: 300px; }
 .wp-title { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
 .wp-switch {
   width: 30px; height: 16px; padding: 0; position: relative; cursor: pointer;
@@ -1049,16 +1056,16 @@ html[data-wallpaper="on"] .sidebar {
 }
 .wp-switch.on { background: var(--tk-ink); border-color: var(--tk-ink); }
 .wp-switch.on i { transform: translateX(14px); background: var(--tk-bg); }
-.wp-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.wp-thumbs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .wp-thumb {
-  position: relative; height: 44px; padding: 0; overflow: hidden; cursor: pointer;
+  position: relative; height: 46px; padding: 0; overflow: hidden; cursor: pointer;
   border: 1px solid var(--tk-hairline-strong); border-radius: 8px;
   background-color: var(--tk-control); background-size: cover; background-position: center;
 }
 .wp-thumb span {
-  position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px; text-align: center;
-  font-family: var(--mono); font-size: 9px; letter-spacing: .04em; color: #fff;
-  background: linear-gradient(transparent, rgba(0, 0, 0, .58));
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 3px; text-align: center;
+  font-family: var(--mono); font-size: 9px; letter-spacing: .02em; color: #fff;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .62));
 }
 .wp-thumb.on { border-color: var(--tk-ink); box-shadow: 0 0 0 2px var(--tk-bg), 0 0 0 3px var(--tk-ink); }
 .wp-thumb-custom {

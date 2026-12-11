@@ -147,7 +147,7 @@ export default function ThemeSwitch() {
                 key={p.id}
                 type="button"
                 className={`wp-thumb ${wallpaper.preset === p.id && wallpaper.on ? 'on' : ''}`}
-                style={{ backgroundImage: p.image }}
+                style={{ backgroundImage: p.thumb }}
                 title={p.label}
                 aria-label={`壁纸：${p.label}`}
                 aria-pressed={wallpaper.preset === p.id}
