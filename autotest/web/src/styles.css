@@ -1246,3 +1246,117 @@ html[data-wallpaper="on"] .sidebar {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ============================================================================
+   智能体页（原 Agent 绑定）：DSH 风格的列表页 —— 筛选行 + 卡片 + 空态
+   ----------------------------------------------------------------------------
+   一张卡 = 一个阶段（智能体角色）。卡片只回答三件事：是什么（阶段/输入输出）、
+   现在用谁（生效实现 + 来源）、被谁覆盖（全局 / N 个库）。
+   配置收进抽屉，避免表格里"看"和"改"混在一起。
+   ============================================================================ */
+.ag-toolbar { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; flex-wrap: wrap; }
+.ag-seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--tk-hairline); border-radius: 8px; }
+.ag-seg button {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 26px; padding: 0 10px; border: none; border-radius: 6px;
+  background: transparent; color: var(--tk-ink-3);
+  font: inherit; font-size: 11.5px; cursor: pointer;
+}
+.ag-seg button:hover { color: var(--tk-ink); }
+.ag-seg button.on { background: var(--tk-ink); color: var(--tk-bg); }
+.ag-count { font-family: var(--mono); font-size: 9.5px; opacity: .72; }
+.ag-search {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 30px; padding: 0 10px; min-width: 220px;
+  border: 1px solid var(--tk-hairline); border-radius: 8px;
+  color: var(--tk-ink-3); background: var(--tk-bg-raised);
+}
+.ag-search input {
+  flex: 1; border: none; outline: none; background: transparent;
+  color: var(--tk-ink); font: inherit; font-size: 12px;
+}
+.ag-list { display: flex; flex-direction: column; gap: 10px; }
+.ag-card {
+  display: flex; gap: 18px; align-items: flex-start;
+  padding: 14px 16px;
+  border: 1px solid var(--tk-hairline); border-radius: 10px;
+  background: var(--tk-surface);
+}
+.ag-card.is-over { border-color: var(--tk-hairline-strong); }
+.ag-card-main { flex: 1; min-width: 0; }
+.ag-card-head { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
+.ag-card-title { margin: 0; font-family: var(--display); font-size: 14px; font-weight: 600; color: var(--tk-ink); }
+.ag-stage { font-size: 10px; color: var(--tk-ink-3); }
+.ag-role { font-size: 10px; color: var(--tk-ink-3); }
+.ag-io { margin: 7px 0 9px; font-size: 11.5px; line-height: 1.65; color: var(--tk-ink-3); }
+.ag-arrow { margin: 0 7px; opacity: .6; }
+.ag-card-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ag-kind {
+  font-family: var(--mono); font-size: 9.5px; padding: 2px 8px;
+  border-radius: 999px; border: 1px solid var(--tk-hairline-strong); color: var(--tk-ink-2);
+}
+.ag-kind.builtin { opacity: .72; }
+.ag-kind.prompt { border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--accent); }
+.ag-kind.skill { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.ag-kind.external { border-color: color-mix(in srgb, var(--amber, #d0a24c) 55%, transparent); color: var(--amber, #d0a24c); }
+.ag-source { font-size: 10.5px; color: var(--tk-ink-3); }
+.ag-chip {
+  font-size: 9.5px; padding: 2px 7px; border-radius: 999px;
+  border: 1px solid var(--tk-hairline); color: var(--tk-ink-3);
+  max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ag-card-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: none; }
+.ag-over { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.ag-over-global {
+  font-family: var(--mono); font-size: 9.5px; padding: 2px 7px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent);
+}
+.ag-over-libs {
+  font-family: var(--mono); font-size: 9.5px; padding: 2px 7px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); color: var(--tk-ink-2);
+}
+.ag-over-none { font-size: 10px; color: var(--tk-ink-3); opacity: .7; }
+.ag-restore { font-size: 10px; color: var(--tk-ink-3); cursor: pointer; }
+.ag-restore:hover { color: var(--red); }
+.ag-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 56px 20px; text-align: center;
+  border: 1px dashed var(--tk-hairline-strong); border-radius: 10px;
+  color: var(--tk-ink-3); background: var(--tk-bg-raised);
+}
+.ag-empty b { color: var(--tk-ink-2); font-size: 13px; }
+.ag-empty p { margin: 0 0 8px; font-size: 11.5px; line-height: 1.7; max-width: 52ch; }
+
+/* 智能体卡片里的内置提示词摘要行 */
+.ag-prompt-line {
+  margin: 0 0 10px;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--tk-ink-3);
+  max-width: 92ch;
+}
+.ag-prompt-link { margin-left: 8px; font-size: 10.5px; cursor: pointer; }
+/* 设置里指向「配置 → 智能体」的跳转条 */
+.set-jump {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; margin: 0 0 4px;
+  border: 1px solid var(--tk-hairline); border-radius: 8px;
+  background: var(--tk-bg-raised);
+  font-size: 11.5px; color: var(--tk-ink-3);
+}
+.set-jump .btn { flex: none; }
+
+/* `.link` 只是文字下划线样式；用在 <button> 上必须显式清掉 UA 的白底/边框，否则会渲染成白块 */
+.ag-prompt-link, .ag-restore {
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--tk-hairline-strong);
+  border-radius: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--tk-ink-3);
+  line-height: 1.4;
+}
+.ag-prompt-link { font-size: 10.5px; }
+.ag-restore { font-size: 10px; }
+.ag-prompt-link:hover, .ag-restore:hover { opacity: .7; }

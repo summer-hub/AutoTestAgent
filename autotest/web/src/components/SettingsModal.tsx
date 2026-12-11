@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { EffectiveModelConfig, ModelConfig, ModelTestResult, Prompt } from 'shared';
+import type { EffectiveModelConfig, ModelConfig, ModelTestResult } from 'shared';
 import { api } from '../api';
 import { Icon, type IconName } from './Icon';
 import { sectionFields, sectionSchema, type CfgField } from '../settingsSchema';
@@ -35,11 +35,14 @@ export default function SettingsModal({
   open,
   onClose,
   version,
+  onOpenAgents,
 }: {
   open: boolean;
   onClose: () => void;
   /** 后端真实版本（来自 /health）；没传时组件自己拉一次，避免写死版本号与后端脱节 */
   version?: string;
+  /** 跳转到「配置 → 智能体」页（智能体本身已从设置里拆出去） */
+  onOpenAgents?: () => void;
 }) {
   const [sec, setSec] = useState('models');
   const [models, setModels] = useState<ModelConfig[]>([]);
@@ -52,8 +55,6 @@ export default function SettingsModal({
   const [cfg, setCfg] = useState<Record<string, string | number | boolean>>({});
   const [ver, setVer] = useState(version ?? '');
   const [dialog, setDialog] = useState<ModelDialog | null>(null);
-  const [prompts, setPrompts] = useState<Prompt[]>([]);
-  const [agentView, setAgentView] = useState<Prompt | null>(null);
   const [saving, setSaving] = useState(false);
   /** 已保存的基线：用来算"有几项改动未保存"，避免用户以为已经生效。 */
   const [baseline, setBaseline] = useState<Record<string, string | number | boolean>>({});
@@ -67,10 +68,6 @@ export default function SettingsModal({
       .effectiveModel()
       .then(setEffective)
       .catch(() => setEffective(null));
-    api
-      .prompts()
-      .then(setPrompts)
-      .catch(() => setPrompts([]));
     api
       .settings()
       .then((rows) => {
@@ -370,14 +367,13 @@ export default function SettingsModal({
                 schemaKey={sec}
                 cfg={cfg}
                 models={models}
-                prompts={prompts}
                 msg={msg}
+                onOpenAgents={onOpenAgents}
                 onChange={(key, value) => setCfg((v) => ({ ...v, [key]: value }))}
                 onSave={() => void saveSection(sec)}
                 onReset={() => void resetSection(sec)}
                 dirtyCount={dirtyCount}
                 saving={saving}
-                onViewAgent={setAgentView}
               />
             )}
             {sec === 'about' && (
@@ -536,39 +532,6 @@ export default function SettingsModal({
           </div>{' '}
         </div>
       )}{' '}
-      {/* 智能体详情（只读）：把提示词原文放在独立弹层里，列表里只留一句摘要 */}
-      {agentView && (
-        <div className="s-overlay s-overlay-nested" style={{ display: 'flex' }}>
-          {' '}
-          <div className="s-mask" onClick={() => setAgentView(null)} />{' '}
-          <div className="s-panel s-panel-sm">
-            {' '}
-            <div className="s-content">
-              {' '}
-              <div className="s-header">
-                {' '}
-                <div className="t">{agentView.name}</div>{' '}
-                <button className="x" onClick={() => setAgentView(null)}>
-                  ✕
-                </button>{' '}
-              </div>{' '}
-              <div className="s-options">
-                {' '}
-                <div className="agent-meta">
-                  <span className="s-rowTag">{agentView.role}</span>{' '}
-                  {agentView.skill && <span className="s-rowTag">技能：{agentView.skill}</span>}{' '}
-                  {agentView.builtin && <span className="s-rowTag">内置</span>}{' '}
-                  <span className="s-rowTag">v{agentView.version}</span>
-                </div>{' '}
-                <pre className="agent-prompt">{agentView.content}</pre>{' '}
-                <p className="set-hint" style={{ marginTop: 12 }}>
-                  提示词在「资产 → Prompt」里维护；这里是只读预览。
-                </p>{' '}
-              </div>{' '}
-            </div>{' '}
-          </div>{' '}
-        </div>
-      )}{' '}
     </div>
   );
 }
@@ -578,26 +541,24 @@ function CfgSectionView({
   schemaKey,
   cfg,
   models,
-  prompts,
   msg,
+  onOpenAgents,
   onChange,
   onSave,
   onReset,
   dirtyCount,
   saving,
-  onViewAgent,
 }: {
   schemaKey: string;
   cfg: Record<string, string | number | boolean>;
   models: ModelConfig[];
-  prompts: Prompt[];
   msg: string;
+  onOpenAgents?: () => void;
   onChange: (key: string, value: string | number | boolean) => void;
   onSave: () => void;
   onReset: () => void;
   dirtyCount: number;
   saving: boolean;
-  onViewAgent: (p: Prompt) => void;
 }) {
   const schema = sectionSchema(schemaKey);
   if (!schema) return null;
@@ -606,6 +567,18 @@ function CfgSectionView({
       {' '}
       <div className="s-title">{schema.title}</div>{' '}
       <p className="s-intro">{schema.desc}</p>{' '}
+      {/* 智能体已拆成独立页面：这里给一条明确的入口，避免用户以为功能消失了 */}
+      {schemaKey === 'agent' && onOpenAgents && (
+        <div className="set-jump">
+          <Icon name="agents" size={15} />
+          <span style={{ flex: 1 }}>
+            智能体（用例生成 / 归因 / 编排等 9 个阶段）与「按库换实现」已移到独立页面。
+          </span>
+          <button className="btn" type="button" onClick={onOpenAgents}>
+            去配置智能体
+          </button>
+        </div>
+      )}{' '}
       {msg && <p className="s-notice">{msg}</p>}{' '}
       {schema.groups.map((g) => (
         <section className="set-group" key={g.title}>
@@ -615,21 +588,18 @@ function CfgSectionView({
             <h3 className="set-group-title">{g.title}</h3>{' '}
             {g.desc && <p className="set-group-desc">{g.desc}</p>}{' '}
           </header>{' '}
-          {g.kind === 'agents' ? (
-            <AgentCards prompts={prompts} onView={onViewAgent} />
-          ) : (
-            <div className="set-fields">
-              {(g.fields ?? []).map((f) => (
-                <CfgFieldRow
-                  key={f.key}
-                  field={f}
-                  value={cfg[f.key]}
-                  models={models}
-                  onChange={(v) => onChange(f.key, v)}
-                />
-              ))}
-            </div>
-          )}
+          {/* 智能体本身不在这里：它是独立页面（配置 → 智能体），这里只放平台级执行参数 */}
+          <div className="set-fields">
+            {(g.fields ?? []).map((f) => (
+              <CfgFieldRow
+                key={f.key}
+                field={f}
+                value={cfg[f.key]}
+                models={models}
+                onChange={(v) => onChange(f.key, v)}
+              />
+            ))}
+          </div>
         </section>
       ))}{' '}
       <div className="set-savebar">
@@ -729,61 +699,4 @@ function CfgFieldRow({
       {f.hint && <p className="set-hint">{f.hint}</p>}{' '}
     </div>
   );
-}
-
-/** 内置智能体卡片（数据来自 /prompts，builtin=1）。 */
-function AgentCards({ prompts, onView }: { prompts: Prompt[]; onView: (p: Prompt) => void }) {
-  const list = prompts.filter((p) => p.builtin);
-  if (list.length === 0) {
-    return (
-      <p className="set-hint">
-        {' '}
-        还没有内置智能体。它们在首次启动时由种子数据写入；如果这里是空的，说明数据库未初始化完成。
-      </p>
-    );
-  }
-  return (
-    <div className="agent-cards">
-      {' '}
-      {list.map((p) => (
-        <article className="agent-card" key={p.id}>
-          {' '}
-          <div className="agent-card-head">
-            {' '}
-            <span className="agent-card-name">{p.name}</span>{' '}
-            <span className="agent-card-role">{p.role}</span>{' '}
-          </div>{' '}
-          <p className="agent-card-desc">{firstLine(p.content)}</p>{' '}
-          <div className="agent-card-foot">
-            {' '}
-            {p.skill ? (
-              <span className="agent-chip" title={p.skill}>
-                {truncate(p.skill, 38)}
-              </span>
-            ) : (
-              <span className="agent-chip muted">未绑定技能</span>
-            )}{' '}
-            <button className="s-btn link" onClick={() => onView(p)}>
-              查看提示词
-            </button>{' '}
-          </div>{' '}
-        </article>
-      ))}{' '}
-    </div>
-  );
-}
-
-/** 截断到 n 个字符（超长时补省略号）。 */
-function truncate(text: string, n: number): string {
-  const s = String(text ?? '');
-  return s.length > n ? `${s.slice(0, n)}…` : s;
-}
-
-/** 取提示词的第一句做摘要（DSH 卡片列表也是「名称 + 一句说明」）。 */function firstLine(text: string): string {
-  const clean = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!clean) return '（空提示词）';
-  // 按中文句读切第一句；英文句点不可靠（Agent. / HarmonyOS）会误切
-  const first = clean.split(/[。；;!！?？]/)[0].trim();
-  const s = first.length > 56 ? `${first.slice(0, 56)}…` : `${first}。`;
-  return s;
 }

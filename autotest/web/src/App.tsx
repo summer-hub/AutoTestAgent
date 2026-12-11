@@ -21,6 +21,7 @@ import ThemeSwitch from './components/ThemeSwitch';
 import { Icon, type IconName } from './components/Icon';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ROLE_LABEL, setRole } from './authState';
+import { setConfigTabIntent } from './configTab';
 
 export type PageKey = 'home' | 'workspace' | 'assets' | 'execution' | 'config' | 'tasks' | 'libraries' | 'api' | 'coverage' | 'human' | 'knowledge' | 'cases' | 'scripts' | 'plans' | 'analysis' | 'attribution' | 'debug' | 'devices' | 'prompts' | 'agents' | 'env' | 'survey' | 'issues' | 'settings';
 
@@ -272,7 +273,17 @@ export default function App() {
         </div>
       </div>
 
-      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} version={backend?.version} />
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        version={backend?.version}
+        onOpenAgents={() => {
+          // 智能体已从设置弹框拆成独立页（配置 → 智能体）：收起弹框 + 带意图跳过去
+          setSettingsOpen(false);
+          setConfigTabIntent('agents');
+          goto('config');
+        }}
+      />
     </div>
   );
 }

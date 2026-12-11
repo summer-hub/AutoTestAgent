@@ -56,7 +56,8 @@ try {
     })`));
     check(s.open, '设置弹框已打开');
     check(s.groups.length >= 4, '★ 分区被拆成多个能力组（不是一长串字段）', String(s.groups.length));
-    check(s.groups.includes('智能体'), '有「智能体」组', s.groups.join(' / '));
+    check(!s.groups.includes('智能体'), '★ 智能体已拆到独立页（设置里不再有该组）', s.groups.join(' / '));
+    check(!!document.querySelector('.set-jump'), '有指向智能体页的入口条');
     check(s.groups.includes('模型'), '有「模型」组');
     check(s.groups.includes('任务规模'), '有「任务规模」组');
     check(s.groups.includes('LLM 行为'), '有「LLM 行为」组');
@@ -118,43 +119,6 @@ try {
       check(s.modelSelect.options.slice(1).some((o) => o.includes('deepseek')), '选项来自真实模型列表', s.modelSelect.options.join(' | ').slice(0, 80));
     }
     check(s.range, '温度是滑块（0-1 范围可视化）');
-  }
-
-  // ---------- 5. 智能体卡片 ----------
-  console.log('\n— 智能体卡片 —');
-  {
-    const s = JSON.parse(await evalJs(`JSON.stringify((() => {
-      const cards = [...document.querySelectorAll('.agent-card')];
-      return {
-        count: cards.length,
-        names: cards.map((c) => c.querySelector('.agent-card-name')?.textContent?.trim()),
-        roles: cards.map((c) => c.querySelector('.agent-card-role')?.textContent?.trim()),
-        descLens: cards.map((c) => (c.querySelector('.agent-card-desc')?.textContent ?? '').trim().length),
-        chips: cards.map((c) => (c.querySelector('.agent-chip')?.textContent ?? '').trim()),
-      };
-    })())`));
-    check(s.count === promptsCount, '★ 卡片数 = 内置智能体数', `${s.count} vs ${promptsCount}`);
-    check(s.names.every(Boolean), '每张卡都有名称', s.names.slice(0, 3).join(' / '));
-    check(s.roles.every(Boolean), '每张卡都有角色', s.roles.slice(0, 3).join(' / '));
-    check(Math.max(...s.descLens) <= 60, '★ 摘要是一句话（不把整段提示词糊在卡片上）', `max=${Math.max(...s.descLens)}`);
-  }
-
-  // ---------- 6. 查看提示词弹层 ----------
-  console.log('\n— 查看提示词 —');
-  {
-    await evalJs(`[...document.querySelectorAll('.agent-card .s-btn')].find((b) => b.textContent.includes('查看提示词')).click()`);
-    await sleep(700);
-    const s = JSON.parse(await evalJs(`JSON.stringify({
-      dialog: !!document.querySelector('.s-overlay-nested'),
-      title: document.querySelector('.s-overlay-nested .s-header .t')?.textContent?.trim() ?? '',
-      len: document.querySelector('.agent-prompt')?.textContent?.length ?? 0,
-      chips: [...document.querySelectorAll('.s-overlay-nested .s-rowTag')].map((x) => x.textContent.trim()),
-    })`));
-    check(s.dialog, '弹层已打开');
-    check(s.len > 200, '★ 弹层里是完整提示词（不是截断版）', `${s.len} 字`);
-    check(s.chips.some((c) => c.includes('内置')), '标了「内置」');
-    await evalJs(`document.querySelector('.s-overlay-nested .s-header .x').click()`);
-    await sleep(500);
   }
 
   // ---------- 7. 脏状态 + 保存 + 恢复默认 ----------

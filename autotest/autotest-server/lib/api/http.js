@@ -59,7 +59,7 @@ import { isPrimaryWorker } from '../services/roles.js';
 import { cacheEpoch, bumpCacheEpoch } from '../services/cacheEpoch.js';
 import { acquireDeviceLease, releaseDeviceLease } from '../services/deviceLease.js';
 import { canConfirm, loadEntriesFromDisk, rebuildIndex, renderInjection, retrieve, saveEntry, wikiRoot, sediteFromQueue, } from '../services/knowledge.js';
-import { bindingTraceLine, deleteBinding, externalCmdAvailable, JSONRPC, listResolvedBindings, mcpInitializeResult, mcpTools, rpcError, rpcResult, STAGES, upsertBinding, } from '../services/agentBinding.js';
+import { bindingTraceLine, deleteBinding, externalCmdAvailable, JSONRPC, listAllBindings, listResolvedBindings, mcpInitializeResult, mcpTools, rpcError, rpcResult, STAGES, upsertBinding, } from '../services/agentBinding.js';
 import { detectPython, runHypiumModule, probePythons, describePythonProbe } from '../services/hypiumRunner.js';
 import { archiveBaseline, createBaselineForLibrary, deleteBaseline, getBaselineDetail, listBaselines, verifyBaseline, } from '../services/baseline.js';
 import { applyAssetToRunItem, buildAssetZip, createAsset, deprecateAsset, getAssetDetail, getResourceSet, linkCases, linkRequirements, listAssetFiles, listAssets, removeAsset, updateAsset, validateAsset, writeAssetFiles, ASSET_KINDS, SCENARIO_KINDS, } from '../services/scenarioAssets.js';
@@ -1203,6 +1203,8 @@ function defineRoutes(llm) {
         const libId = query.get('libraryId') ? Number(query.get('libraryId')) : null;
         return { libraryId: libId, bindings: await listResolvedBindings(libId) };
     });
+    /** 全部覆盖记录（原始行，不解析）：Agent 页用它标出「哪些库覆盖了哪些阶段」。 */
+    route('GET', '/agent/overrides', async () => ({ bindings: await listAllBindings() }));
     route('POST', '/agent/bindings', async ({ body }) => {
         const b = (body ?? {});
         const r = await upsertBinding({

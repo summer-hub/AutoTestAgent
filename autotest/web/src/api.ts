@@ -576,6 +576,14 @@ export const api = {
     promptId?: number; skillPath?: string; model?: string; params?: Record<string, unknown>; externalCmd?: string;
   }) => req<{ stage: string; kind: string; source: string }>(`${API_BASE}/agent/bindings`, { method: 'POST', body: JSON.stringify(b) }),
   deleteAgentBinding: (id: number) => req<{ ok: boolean }>(`${API_BASE}/agent/bindings/${id}`, { method: 'DELETE' }),
+  /** 全部覆盖记录（原始行）：用于「哪些库覆盖了哪些阶段」的概览。 */
+  agentOverrides: () => req<{
+    bindings: Array<{
+      id: number; stage: string; scope: 'global' | 'library'; libraryId: number | null; libraryName: string;
+      kind: string; promptId: number | null; skillPath: string; model: string;
+      params: Record<string, unknown>; externalCmd: string; enabled: boolean; updatedAt: string;
+    }>;
+  }>(`${API_BASE}/agent/overrides`),
   externalCmdCheck: (cmd: string) => req<{ available: boolean; reason: string }>(`${API_BASE}/agent/external-check?cmd=${encodeURIComponent(cmd)}`),
 
   // 用例

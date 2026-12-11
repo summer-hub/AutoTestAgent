@@ -96,7 +96,7 @@ import {
   canConfirm, loadEntriesFromDisk, rebuildIndex, renderInjection, retrieve, saveEntry, wikiRoot, sediteFromQueue, type KnowledgeEntry, type KnowledgeStatus,
 } from '../services/knowledge.js';
 import {
-  AGENT_KIND_LABEL, bindingTraceLine, deleteBinding, externalCmdAvailable, JSONRPC, listResolvedBindings, mcpInitializeResult, mcpTools,
+  AGENT_KIND_LABEL, bindingTraceLine, deleteBinding, externalCmdAvailable, JSONRPC, listAllBindings, listResolvedBindings, mcpInitializeResult, mcpTools,
   rpcError, rpcResult, STAGES, upsertBinding, type AgentKind, type JsonRpcRequest,
 } from '../services/agentBinding.js';
 import { detectPython, runHypiumModule, probePythons, describePythonProbe } from '../services/hypiumRunner.js';
@@ -1281,6 +1281,9 @@ function defineRoutes(llm: LlmCall): void {
     const libId = query.get('libraryId') ? Number(query.get('libraryId')) : null;
     return { libraryId: libId, bindings: await listResolvedBindings(libId) };
   });
+
+  /** 全部覆盖记录（原始行，不解析）：Agent 页用它标出「哪些库覆盖了哪些阶段」。 */
+  route('GET', '/agent/overrides', async () => ({ bindings: await listAllBindings() }));
 
   route('POST', '/agent/bindings', async ({ body }) => {
     const b = (body ?? {}) as {

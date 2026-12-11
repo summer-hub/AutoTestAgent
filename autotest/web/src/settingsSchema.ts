@@ -81,7 +81,6 @@ const S: Record<string, CfgSection> = {
     desc:
       '平台内置的智能体决定「怎么写用例、怎么归因、怎么编排」；下面的参数控制它们的执行规模与代价。保存后立即生效。',
     groups: [
-      { kind: 'agents', title: '智能体', desc: '内置角色及其绑定的技能。内容在「资产 → Prompt」里维护。' },
       {
         title: '模型',
         desc: '决定调用哪个模型。环境变量 AUTOTEST_LLM_* 存在时优先于这里。',

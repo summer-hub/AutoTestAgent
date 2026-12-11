@@ -24,6 +24,7 @@
     "verify:wallpaper": "node scripts/browser-test/verify-wallpaper.mjs",
     "verify:settings": "node scripts/browser-test/verify-settings-models.mjs",
     "verify:settings-agent": "node scripts/browser-test/verify-settings-agent.mjs",
+    "verify:agents": "node scripts/browser-test/verify-agents.mjs",
     "verify:workspace": "node scripts/browser-test/verify-workspace.mjs",
     "shot": "node scripts/browser-test/shot.mjs"
   },

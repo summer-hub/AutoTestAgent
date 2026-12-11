@@ -39,8 +39,31 @@ export interface ResolvedBinding {
  * 这样"默认全用内置、个别库换自写 agent"是最省事的用法，也支持全局替换。
  */
 export declare function resolveBinding(stage: string, libraryId?: number | null): Promise<ResolvedBinding>;
-/** 全部阶段的生效绑定（Agent 绑定页用）。 */
-export declare function listResolvedBindings(libraryId?: number | null): Promise<Array<ResolvedBinding & {
+/** 一条原始绑定记录（不解析、不合并），供「哪些库覆盖了哪些阶段」的概览用。 */
+export interface BindingRow {
+    id: number;
+    stage: string;
+    scope: 'global' | 'library';
+    libraryId: number | null;
+    libraryName: string;
+    kind: AgentKind;
+    promptId: number | null;
+    skillPath: string;
+    model: string;
+    params: Record<string, unknown>;
+    externalCmd: string;
+    enabled: boolean;
+    updatedAt: string;
+}
+/**
+ * 列出全部覆盖记录（含已禁用的）。
+ *
+ * 为什么不复用 listResolvedBindings：那个是把"每个阶段最终生效哪条"解析出来的结果，
+ * 拿不到"别的库还覆盖了哪些阶段"。而 Agent 页要回答的正是后者
+ * （所以才有"默认全用内置、个别库换 agent"这种用法）。
+ */
+export declare function listAllBindings(): Promise<BindingRow[]>;
+/** 全部阶段的生效绑定（Agent 绑定页用）。 */ export declare function listResolvedBindings(libraryId?: number | null): Promise<Array<ResolvedBinding & {
     def: StageDef;
     raw: Record<string, unknown> | null;
 }>>;

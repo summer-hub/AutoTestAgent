@@ -103,8 +103,54 @@ export async function resolveBinding(stage: string, libraryId?: number | null): 
   };
 }
 
-/** 全部阶段的生效绑定（Agent 绑定页用）。 */
-export async function listResolvedBindings(libraryId?: number | null): Promise<Array<ResolvedBinding & { def: StageDef; raw: Record<string, unknown> | null }>> {
+/** 一条原始绑定记录（不解析、不合并），供「哪些库覆盖了哪些阶段」的概览用。 */
+export interface BindingRow {
+  id: number;
+  stage: string;
+  scope: 'global' | 'library';
+  libraryId: number | null;
+  libraryName: string;
+  kind: AgentKind;
+  promptId: number | null;
+  skillPath: string;
+  model: string;
+  params: Record<string, unknown>;
+  externalCmd: string;
+  enabled: boolean;
+  updatedAt: string;
+}
+
+/**
+ * 列出全部覆盖记录（含已禁用的）。
+ *
+ * 为什么不复用 listResolvedBindings：那个是把"每个阶段最终生效哪条"解析出来的结果，
+ * 拿不到"别的库还覆盖了哪些阶段"。而 Agent 页要回答的正是后者
+ * （所以才有"默认全用内置、个别库换 agent"这种用法）。
+ */
+export async function listAllBindings(): Promise<BindingRow[]> {
+  const rows = await getDb()
+    .prepare(`SELECT b.*, l.name AS library_name FROM agent_bindings b
+      LEFT JOIN libraries l ON l.id = b.library_id
+      ORDER BY b.stage, (b.scope = 'global') DESC, b.id`)
+    .all<Record<string, unknown>>();
+  return rows.map((r) => ({
+    id: Number(r.id),
+    stage: String(r.stage),
+    scope: String(r.scope) === 'library' ? 'library' : 'global',
+    libraryId: r.library_id === null || r.library_id === undefined ? null : Number(r.library_id),
+    libraryName: String(r.library_name ?? ''),
+    kind: String(r.kind ?? 'builtin') as AgentKind,
+    promptId: r.prompt_id === null || r.prompt_id === undefined ? null : Number(r.prompt_id),
+    skillPath: String(r.skill_path ?? ''),
+    model: String(r.model ?? ''),
+    params: (() => { try { return JSON.parse(String(r.params_json || '{}')) as Record<string, unknown>; } catch { return {}; } })(),
+    externalCmd: String(r.external_cmd ?? ''),
+    enabled: Number(r.enabled ?? 1) === 1,
+    updatedAt: String(r.updated_at ?? ''),
+  }));
+}
+
+/** 全部阶段的生效绑定（Agent 绑定页用）。 */export async function listResolvedBindings(libraryId?: number | null): Promise<Array<ResolvedBinding & { def: StageDef; raw: Record<string, unknown> | null }>> {
   const db = getDb();
   const raw = await db.prepare('SELECT * FROM agent_bindings ORDER BY stage, scope').all<Record<string, unknown>>();
   return Promise.all(STAGES.map(async (def) => ({
