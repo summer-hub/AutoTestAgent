@@ -174,6 +174,40 @@ npm run build
 
 只做冒烟（不打包 NSIS）：`npm run build:fast`（同上前 3 步 + `tauri build --no-bundle`，产出 `target/release/autotest-desktop.exe`）。
 
+### 4. 安装（两个必须知道的坑）
+
+**① 安装包不能在工作区目录里就地双击。**
+本仓库开发机（DSH 会话）对「位于工作区内的可执行文件」有写入限制：从
+`autotest/desktop/src-tauri/target/release/bundle/nsis/` 里直接运行安装包，会在写
+`<安装目录>\autotest-desktop.exe` 时弹：
+
+```
+Error opening file for writing:
+D:\Programs\AutoTest\autotest-desktop.exe
+```
+
+同一份文件复制到 TEMP / 桌面 / 其它盘就正常（实测：工作区内失败、复制到 `D:\AutoTest-dist` 后成功）。
+
+```bash
+cd autotest/desktop
+npm run build:dist     # build + 自动把安装包拷到 <桌面>/AutoTest-dist（可用 AUTOTEST_DIST_DIR 覆盖）
+```
+
+**② 同版本再次安装会进入「维护」页，不是直接覆盖。**
+安装器检测到 `1.0.0-rc.1` 已安装时会显示：
+
+```
+Already Installed — Choose the maintenance option to perform.
+  ◉ Add/Reinstall components
+  ○ Uninstall AutoTest
+```
+
+选 **Add/Reinstall components** → Next → 确认安装目录 → Next 才会真正覆盖文件。
+静默安装（`/S`）在维护模式下**不会**重装，适合首次安装或卸载后重装。
+
+> 验证是否真的装上了：比时间戳，别只看"文件存在"——
+> `Get-Item <安装目录>\autotest-desktop.exe` 的 LastWriteTime 应该等于本次构建时间。
+
 
 ### 4. 分发注意
 

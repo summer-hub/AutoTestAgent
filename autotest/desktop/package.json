@@ -9,6 +9,7 @@
     "tauri": "tauri",
     "dev": "tauri dev",
     "build": "npm run build:web && npm run stage:server && node scripts/clean-staged-server.mjs && tauri build",
+    "build:dist": "npm run build && node scripts/copy-installer.mjs",
     "build:fast": "npm run build:web && npm run stage:server && node scripts/clean-staged-server.mjs && tauri build --no-bundle"
   },
   "devDependencies": {
