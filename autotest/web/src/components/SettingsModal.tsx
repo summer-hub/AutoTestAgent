@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { EffectiveModelConfig, ModelConfig, ModelTestResult } from 'shared';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { EffectiveModelConfig, ModelConfig, ModelTestResult, Prompt } from 'shared';
 import { api } from '../api';
 import { Icon, type IconName } from './Icon';
+import { sectionFields, sectionSchema, type CfgField } from '../settingsSchema';
 
 const PROVIDERS = [
   { v: 'deepseek', l: 'DeepSeek (OpenAI 兼容)' },
@@ -16,31 +17,6 @@ const PROTOCOLS = [
   { v: 'openai', l: 'OpenAI 兼容（/chat/completions）' },
   { v: 'anthropic', l: 'Anthropic 兼容（/v1/messages）' },
 ];
-
-const CFG_SECTIONS: Record<
-  string,
-  Array<{ key: string; label: string; type: 'text' | 'number' | 'bool' | 'json'; hint?: string }>
-> = {
-  general: [{ key: 'app.workspace', label: '工作区路径', type: 'text', hint: '三方库代码、仓库与脚本的存放目录' }],
-  agent: [
-    { key: 'agent.defaultModel', label: '默认模型', type: 'text' },
-    { key: 'agent.maxCasesPerTask', label: '单任务用例上限', type: 'number' },
-    { key: 'agent.maxTokensPerTask', label: '单任务 token 上限', type: 'number', hint: '0=不限制' },
-    { key: 'exec.llmTemperature', label: 'LLM 温度（0-1）', type: 'number' },
-    { key: 'exec.llmTimeoutMs', label: 'LLM 超时（毫秒）', type: 'number' },
-  ],
-  data: [
-    { key: 'data.redisCache', label: '启用 Redis 缓存', type: 'bool' },
-    { key: 'data.redisUrl', label: 'Redis URL', type: 'text', hint: '留空走内存 LRU' },
-    { key: 'data.cacheTtlSeconds', label: '缓存 TTL（秒）', type: 'number' },
-    { key: 'data.shardCount', label: '用例分表数', type: 'number' },
-  ],
-  device: [
-    { key: 'device.execEngine', label: '执行引擎', type: 'text', hint: 'hdc / simulate' },
-    { key: 'exec.scriptMode', label: '脚本执行模式', type: 'text', hint: 'script / step' },
-    { key: 'device.appAbilities', label: '应用启动映射（JSON）', type: 'json', hint: '{"时钟":"com.xx/.MainAbility"}' },
-  ],
-};
 
 interface FormState {
   name: string;
@@ -76,6 +52,11 @@ export default function SettingsModal({
   const [cfg, setCfg] = useState<Record<string, string | number | boolean>>({});
   const [ver, setVer] = useState(version ?? '');
   const [dialog, setDialog] = useState<ModelDialog | null>(null);
+  const [prompts, setPrompts] = useState<Prompt[]>([]);
+  const [agentView, setAgentView] = useState<Prompt | null>(null);
+  const [saving, setSaving] = useState(false);
+  /** 已保存的基线：用来算"有几项改动未保存"，避免用户以为已经生效。 */
+  const [baseline, setBaseline] = useState<Record<string, string | number | boolean>>({});
 
   const load = useCallback(() => {
     api
@@ -87,11 +68,16 @@ export default function SettingsModal({
       .then(setEffective)
       .catch(() => setEffective(null));
     api
+      .prompts()
+      .then(setPrompts)
+      .catch(() => setPrompts([]));
+    api
       .settings()
       .then((rows) => {
         const m: Record<string, string | number | boolean> = {};
         for (const r of rows) if (r.value !== null) m[r.key] = r.value as string | number | boolean;
         setCfg(m);
+        setBaseline(m);
       })
       .catch((e) => setMsg(String((e as Error).message)));
     // 版本号只有一个事实来源：后端 /health（package.json 的 version）。写死在前端必然对不上。
@@ -214,9 +200,9 @@ export default function SettingsModal({
     }
   };
 
-  const saveSection = async (
-    fields: Array<{ key: string; label: string; type: 'text' | 'number' | 'bool' | 'json'; hint?: string }>,
-  ) => {
+  const saveSection = async (sectionKey: string) => {
+    const fields = sectionFields(sectionKey);
+    setSaving(true);
     try {
       for (const f of fields) {
         let value = cfg[f.key];
@@ -226,11 +212,32 @@ export default function SettingsModal({
         await api.updateSetting(f.key, (value ?? '') as string | number | boolean);
       }
       setMsg('配置已保存，立即生效');
+      setBaseline({ ...cfg });
       load();
     } catch (e) {
       setMsg(`保存失败：${(e as Error).message}`);
+    } finally {
+      setSaving(false);
     }
   };
+
+  /** 恢复默认：只把表单改回服务端默认值（仍需点保存才落库，避免误触直接改生产配置）。 */
+  const resetSection = (sectionKey: string) => {
+    const next = { ...cfg };
+    for (const f of sectionFields(sectionKey)) next[f.key] = f.defaultValue;
+    setCfg(next);
+    setMsg('已恢复默认值，点「保存」后生效');
+  };
+
+  /** 当前分区有几项与已保存基线不一致。 */
+  const dirtyCount = useMemo(() => {
+    const fields = sectionFields(sec);
+    return fields.filter((f) => {
+      const now = cfg[f.key];
+      const base = baseline[f.key];
+      return String(now ?? '') !== String(base ?? '');
+    }).length;
+  }, [sec, cfg, baseline]);
 
   return (
     <div className="s-overlay" style={{ display: open ? 'flex' : 'none' }}>
@@ -359,64 +366,19 @@ export default function SettingsModal({
               </div>
             )}
             {(sec === 'general' || sec === 'agent' || sec === 'data' || sec === 'device') && (
-              <div className="s-section">
-                {' '}
-                <div className="s-title">{titles[sec]}</div>{' '}
-                <p className="s-intro">配置实时读写 settings 表，保存后立即生效。</p>{' '}
-                <div className="s-rows">
-                  {' '}
-                  {(CFG_SECTIONS[sec] ?? []).map((f) => (
-                    <div key={f.key} className="s-rowCard">
-                      {' '}
-                      <div className="s-field">
-                        {' '}
-                        <div className="fl">
-                          {' '}
-                          <div className="ft">{f.label}</div> <div className="fd">{f.hint ?? f.key}</div>{' '}
-                        </div>{' '}
-                        {f.type === 'bool' ? (
-                          <select
-                            className="select"
-                            style={{ width: 120 }}
-                            value={cfg[f.key] === true ? 'true' : 'false'}
-                            onChange={(e) => setCfg((v) => ({ ...v, [f.key]: e.target.value === 'true' }))}
-                          >
-                            {' '}
-                            <option value="true">开启</option> <option value="false">关闭</option>{' '}
-                          </select>
-                        ) : f.type === 'json' ? (
-                          <input
-                            className="input mono"
-                            style={{ width: 300 }}
-                            placeholder={f.hint}
-                            value={String(cfg[f.key] ?? '')}
-                            onChange={(e) => setCfg((v) => ({ ...v, [f.key]: e.target.value }))}
-                          />
-                        ) : (
-                          <input
-                            className="input"
-                            style={{ width: f.type === 'number' ? 140 : 260 }}
-                            type={f.type === 'number' ? 'number' : 'text'}
-                            value={String(cfg[f.key] ?? '')}
-                            onChange={(e) =>
-                              setCfg((v) => ({
-                                ...v,
-                                [f.key]: f.type === 'number' ? Number(e.target.value) : e.target.value,
-                              }))
-                            }
-                          />
-                        )}
-                      </div>{' '}
-                    </div>
-                  ))}
-                </div>{' '}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
-                  {' '}
-                  <button className="s-btn primary" onClick={() => void saveSection(CFG_SECTIONS[sec] ?? [])}>
-                    保存 {titles[sec]}配置
-                  </button>{' '}
-                </div>{' '}
-              </div>
+              <CfgSectionView
+                schemaKey={sec}
+                cfg={cfg}
+                models={models}
+                prompts={prompts}
+                msg={msg}
+                onChange={(key, value) => setCfg((v) => ({ ...v, [key]: value }))}
+                onSave={() => void saveSection(sec)}
+                onReset={() => void resetSection(sec)}
+                dirtyCount={dirtyCount}
+                saving={saving}
+                onViewAgent={setAgentView}
+              />
             )}
             {sec === 'about' && (
               <div className="s-section">
@@ -574,6 +536,254 @@ export default function SettingsModal({
           </div>{' '}
         </div>
       )}{' '}
+      {/* 智能体详情（只读）：把提示词原文放在独立弹层里，列表里只留一句摘要 */}
+      {agentView && (
+        <div className="s-overlay s-overlay-nested" style={{ display: 'flex' }}>
+          {' '}
+          <div className="s-mask" onClick={() => setAgentView(null)} />{' '}
+          <div className="s-panel s-panel-sm">
+            {' '}
+            <div className="s-content">
+              {' '}
+              <div className="s-header">
+                {' '}
+                <div className="t">{agentView.name}</div>{' '}
+                <button className="x" onClick={() => setAgentView(null)}>
+                  ✕
+                </button>{' '}
+              </div>{' '}
+              <div className="s-options">
+                {' '}
+                <div className="agent-meta">
+                  <span className="s-rowTag">{agentView.role}</span>{' '}
+                  {agentView.skill && <span className="s-rowTag">技能：{agentView.skill}</span>}{' '}
+                  {agentView.builtin && <span className="s-rowTag">内置</span>}{' '}
+                  <span className="s-rowTag">v{agentView.version}</span>
+                </div>{' '}
+                <pre className="agent-prompt">{agentView.content}</pre>{' '}
+                <p className="set-hint" style={{ marginTop: 12 }}>
+                  提示词在「资产 → Prompt」里维护；这里是只读预览。
+                </p>{' '}
+              </div>{' '}
+            </div>{' '}
+          </div>{' '}
+        </div>
+      )}{' '}
     </div>
   );
+}
+
+/** 一个设置分区的渲染：分组卡片 + 垂直字段（标签→输入→说明）+ 底部保存条。 */
+function CfgSectionView({
+  schemaKey,
+  cfg,
+  models,
+  prompts,
+  msg,
+  onChange,
+  onSave,
+  onReset,
+  dirtyCount,
+  saving,
+  onViewAgent,
+}: {
+  schemaKey: string;
+  cfg: Record<string, string | number | boolean>;
+  models: ModelConfig[];
+  prompts: Prompt[];
+  msg: string;
+  onChange: (key: string, value: string | number | boolean) => void;
+  onSave: () => void;
+  onReset: () => void;
+  dirtyCount: number;
+  saving: boolean;
+  onViewAgent: (p: Prompt) => void;
+}) {
+  const schema = sectionSchema(schemaKey);
+  if (!schema) return null;
+  return (
+    <div className="s-section set-section">
+      {' '}
+      <div className="s-title">{schema.title}</div>{' '}
+      <p className="s-intro">{schema.desc}</p>{' '}
+      {msg && <p className="s-notice">{msg}</p>}{' '}
+      {schema.groups.map((g) => (
+        <section className="set-group" key={g.title}>
+          {' '}
+          <header className="set-group-head">
+            {' '}
+            <h3 className="set-group-title">{g.title}</h3>{' '}
+            {g.desc && <p className="set-group-desc">{g.desc}</p>}{' '}
+          </header>{' '}
+          {g.kind === 'agents' ? (
+            <AgentCards prompts={prompts} onView={onViewAgent} />
+          ) : (
+            <div className="set-fields">
+              {(g.fields ?? []).map((f) => (
+                <CfgFieldRow
+                  key={f.key}
+                  field={f}
+                  value={cfg[f.key]}
+                  models={models}
+                  onChange={(v) => onChange(f.key, v)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      ))}{' '}
+      <div className="set-savebar">
+        {' '}
+        <span className={`set-dirty ${dirtyCount > 0 ? 'on' : ''}`}>
+          {dirtyCount > 0 ? `有 ${dirtyCount} 项改动未保存` : '全部已保存'}
+        </span>{' '}
+        <button className="s-btn" onClick={onReset}>
+          恢复默认
+        </button>{' '}
+        <button className="s-btn primary" disabled={saving || dirtyCount === 0} onClick={onSave}>
+          {saving ? '保存中…' : '保存'}
+        </button>{' '}
+      </div>{' '}
+    </div>
+  );
+}
+
+/** 单个字段：标签在上、输入通栏、说明在下（对齐 DSH 配置表单的纵向排版）。 */
+function CfgFieldRow({
+  field: f,
+  value,
+  models,
+  onChange,
+}: {
+  field: CfgField;
+  value: string | number | boolean | undefined;
+  models: ModelConfig[];
+  onChange: (v: string | number | boolean) => void;
+}) {
+  const common = 'input';
+  return (
+    <div className="set-field">
+      {' '}
+      <div className="set-label-row">
+        {' '}
+        <label className="set-label" htmlFor={`set-${f.key}`}>
+          {f.label}
+        </label>{' '}
+        {f.unit && <span className="set-unit">{f.unit}</span>}{' '}
+        {f.type === 'range' && <b className="set-readout">{String(value ?? f.defaultValue)}</b>}{' '}
+      </div>{' '}
+      {f.type === 'bool' ? (
+        <button
+          id={`set-${f.key}`}
+          type="button"
+          role="switch"
+          aria-checked={value === true}
+          className={`set-switch ${value === true ? 'on' : ''}`}
+          onClick={() => onChange(value !== true)}
+        >
+          <i />
+          <span>{value === true ? '开启' : '关闭'}</span>
+        </button>
+      ) : f.type === 'model' ? (
+        <select
+          id={`set-${f.key}`}
+          className="select"
+          value={String(value ?? '')}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          {' '}
+          <option value="">{f.emptyMeans ?? '（未指定）'}</option>{' '}
+          {models.map((m) => (
+            <option key={m.id} value={m.name}>
+              {m.name} · {m.provider}
+              {m.isDefault ? ' · 默认' : ''}
+            </option>
+          ))}
+        </select>
+      ) : f.type === 'range' ? (
+        <div className="set-range">
+          {' '}
+          <input
+            id={`set-${f.key}`}
+            type="range"
+            min={f.min ?? 0}
+            max={f.max ?? 1}
+            step={f.step ?? 0.05}
+            value={Number(value ?? f.defaultValue)}
+            onChange={(e) => onChange(Number(e.target.value))}
+          />{' '}
+        </div>
+      ) : (
+        <input
+          id={`set-${f.key}`}
+          className={f.type === 'number' || f.type === 'json' ? `${common} mono` : common}
+          type={f.type === 'number' ? 'number' : 'text'}
+          min={f.min}
+          max={f.max}
+          step={f.step}
+          placeholder={f.emptyMeans ?? ''}
+          value={String(value ?? '')}
+          onChange={(e) => onChange(f.type === 'number' ? Number(e.target.value) : e.target.value)}
+        />
+      )}{' '}
+      {f.hint && <p className="set-hint">{f.hint}</p>}{' '}
+    </div>
+  );
+}
+
+/** 内置智能体卡片（数据来自 /prompts，builtin=1）。 */
+function AgentCards({ prompts, onView }: { prompts: Prompt[]; onView: (p: Prompt) => void }) {
+  const list = prompts.filter((p) => p.builtin);
+  if (list.length === 0) {
+    return (
+      <p className="set-hint">
+        {' '}
+        还没有内置智能体。它们在首次启动时由种子数据写入；如果这里是空的，说明数据库未初始化完成。
+      </p>
+    );
+  }
+  return (
+    <div className="agent-cards">
+      {' '}
+      {list.map((p) => (
+        <article className="agent-card" key={p.id}>
+          {' '}
+          <div className="agent-card-head">
+            {' '}
+            <span className="agent-card-name">{p.name}</span>{' '}
+            <span className="agent-card-role">{p.role}</span>{' '}
+          </div>{' '}
+          <p className="agent-card-desc">{firstLine(p.content)}</p>{' '}
+          <div className="agent-card-foot">
+            {' '}
+            {p.skill ? (
+              <span className="agent-chip" title={p.skill}>
+                {truncate(p.skill, 38)}
+              </span>
+            ) : (
+              <span className="agent-chip muted">未绑定技能</span>
+            )}{' '}
+            <button className="s-btn link" onClick={() => onView(p)}>
+              查看提示词
+            </button>{' '}
+          </div>{' '}
+        </article>
+      ))}{' '}
+    </div>
+  );
+}
+
+/** 截断到 n 个字符（超长时补省略号）。 */
+function truncate(text: string, n: number): string {
+  const s = String(text ?? '');
+  return s.length > n ? `${s.slice(0, n)}…` : s;
+}
+
+/** 取提示词的第一句做摘要（DSH 卡片列表也是「名称 + 一句说明」）。 */function firstLine(text: string): string {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '（空提示词）';
+  // 按中文句读切第一句；英文句点不可靠（Agent. / HarmonyOS）会误切
+  const first = clean.split(/[。；;!！?？]/)[0].trim();
+  const s = first.length > 56 ? `${first.slice(0, 56)}…` : `${first}。`;
+  return s;
 }

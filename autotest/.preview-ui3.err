@@ -1,0 +1,1 @@
+[autotest] ⚠️ 未在「系统配置」中设置工作区路径，本次已临时使用启动目录下的 workspace：D:\code\HarmonyProject\260824\AutoTestAgent\autotest\autotest-server\workspace。建议设置固定路径，避免更换启动目录后仓库/脚本/遍历报告分散丢失。
