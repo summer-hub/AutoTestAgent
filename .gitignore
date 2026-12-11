@@ -24,7 +24,7 @@ autotest/autotest-server/data.migrated-*/
 # 数据目录自检沙箱（假安装树）
 autotest/autotest-server/.verify-data-dir-*/
 # 本地预览服务的数据目录与截图产物（运行时生成，不入库）
-autotest/.preview-data/
+autotest/.preview-data*/
 autotest/.test-results/
 # 本地技能包（第三方下载，不入库；纳管范围见 skills/skills.managed.json）
 skills/hmos-*/
