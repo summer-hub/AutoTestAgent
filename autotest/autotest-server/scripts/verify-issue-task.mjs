@@ -27,6 +27,12 @@ delete process.env.AUTOTEST_MYSQL_URL;
 delete process.env.AUTOTEST_ALLOW_CROSS_ORIGIN;
 // 关键：不设任何真机环境，hdc 不存在 —— 用来验证"无真机必须失败而非模拟"
 delete process.env.AUTOTEST_SIMULATE;
+// 但"开发机上没插 hdc"是环境假设，不是测试前提：装了 hdc 且连着真机时，
+// 自测试会真的跑一遍，verification.mode 变成 'device'，下面那条"无设备必须标注跳过"的
+// 断言就永远不成立（且与被测逻辑无关）。这里把 hdc 指向一个不存在的路径，
+// 强制"无 hdc"条件，让断言在任何机器上都成立。
+// 注意必须在 import lib/** 之前设置：services/hdc.ts 在模块加载时读一次 AUTOTEST_HDC。
+process.env.AUTOTEST_HDC = path.join(tmpDir, 'no-such-hdc', 'hdc');
 
 let fail = 0;
 const check = (ok, label, extra = '') => {

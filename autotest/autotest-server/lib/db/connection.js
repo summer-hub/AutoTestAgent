@@ -564,6 +564,14 @@ export async function ensureReady() {
                     const { seed } = await import('./seed.js');
                     await seed();
                 }
+                // 种子条目改名迁移：与 seed() 分开，因为它必须对"已有库"也生效（seed() 只在空库跑）。
+                try {
+                    const { upgradeSeededModels } = await import('./seed.js');
+                    await upgradeSeededModels();
+                }
+                catch (e) {
+                    console.warn('[autotest-server] 种子模型改名迁移跳过：', e.message);
+                }
                 // R0 目录引导：把随包的「三方库测试表.xlsx」导入业务库（幂等、只增不改 Agent 字段）。
                 // 动态 import 避免 connection ↔ catalog 循环依赖（catalog 反向依赖本文件的 getDb/now）。
                 // 内部永不抛异常：表读不出来只告警，绝不让插件因为一张表起不来。
@@ -680,6 +688,14 @@ export async function ensureReady() {
             if (!row || row.n === 0) {
                 const { seed } = await import('./seed.js');
                 await seed();
+            }
+            // 种子条目改名迁移（与 SQLite 分支同一份实现，幂等；对已有库也生效）
+            try {
+                const { upgradeSeededModels } = await import('./seed.js');
+                await upgradeSeededModels();
+            }
+            catch (e) {
+                console.warn('[autotest-server] 种子模型改名迁移跳过：', e.message);
             }
             // R0 目录引导：与 SQLite 分支同一份实现（catalog.ts 内部按 dbMode() 自适应）。
             // 多机共享 MySQL 时这份表仍以「谁先启动谁导入」为准，sha256 幂等不会重复写。

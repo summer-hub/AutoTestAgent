@@ -2,6 +2,25 @@
 // 用例、任务、设备一律由真实功能产生（AI 编写 / Excel 导入 / hdc 识别），不再灌虚假数据。
 import { getDb, now, transaction } from './connection.js';
 
+/**
+ * 种子改名迁移（幂等，每次启动都跑）。
+ *
+ * 为什么独立于 seed()：seed() 只在 libraries 表为空时执行，老库上根本不会跑，
+ * 于是"种子条目改名"这类调整永远落不到已有库上 —— 这正是 deepseek-reasoner
+ * 改名为 deepseek-flash 时踩到的坑（新库是对的、老库还是旧名）。
+ *
+ * 规则：只改「仍是旧值」的种子行，用户自己改过名字/模型 ID 的条目一律不动。
+ */
+export async function upgradeSeededModels(): Promise<void> {
+  const db = getDb();
+  const renamed = await db
+    .prepare(`UPDATE models SET name = ?, model_id = ?, updated_at = ?
+       WHERE name = ? AND model_id = ?`)
+    .run('deepseek-flash', 'deepseek-flash', now(), 'deepseek-reasoner', 'deepseek-reasoner');
+  const n = Number((renamed as { changes?: number }).changes ?? 0);
+  if (n > 0) console.log(`[autotest-server] 种子模型改名迁移：deepseek-reasoner → deepseek-flash（${n} 条）`);
+}
+
 export async function seed(): Promise<void> {
   const t0 = Date.now();
 
@@ -103,8 +122,10 @@ export async function seed(): Promise<void> {
 
   await db.prepare(`INSERT IGNORE INTO models (name, provider, base_url, model_id, api_key, protocol, is_default, created_at, updated_at) VALUES
    ('deepseek-chat', 'deepseek', 'https://api.deepseek.com/v1', 'deepseek-chat', '', 'openai', 1, @t, @t),
-   ('deepseek-reasoner', 'deepseek', 'https://api.deepseek.com/v1', 'deepseek-reasoner', '', 'openai', 0, @t, @t),
+   ('deepseek-flash', 'deepseek', 'https://api.deepseek.com/v1', 'deepseek-flash', '', 'openai', 0, @t, @t),
    ('ollama 本地', 'ollama', 'http://localhost:11434/v1', 'qwen2.5:7b', '', 'openai', 0, @t, @t)`).run({ t: t1 });
+
+  await upgradeSeededModels();
 
   // 注意：这里**不能**写 app.workspace。
   // 历史上种子把它硬编码成开发机路径（D:\autotest\workspace），后果有两层：

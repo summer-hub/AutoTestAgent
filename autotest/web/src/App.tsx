@@ -272,7 +272,7 @@ export default function App() {
         </div>
       </div>
 
-      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} version={backend?.version} />
     </div>
   );
 }

@@ -1088,3 +1088,11 @@ html[data-wallpaper="on"] .sidebar {
 }
 .wp-clear:hover, .wp-reset:hover { background: var(--tk-hover); color: var(--tk-ink); }
 .wp-preview-note { margin-top: 8px; font-size: 10px; color: var(--tk-ink-3); }
+/* ---- 设置面板里的二级弹框（模型新增/编辑）---- */
+.s-overlay-nested { z-index: 70; }
+.s-panel-sm {
+  width: 560px; max-width: calc(100vw - 48px);
+  height: auto; max-height: calc(100vh - 64px);
+  display: flex; overflow: hidden;
+}
+.s-panel-sm .s-options { max-height: calc(100vh - 128px); }

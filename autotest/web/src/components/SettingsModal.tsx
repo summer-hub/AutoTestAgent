@@ -52,7 +52,19 @@ interface FormState {
 }
 const EMPTY: FormState = { name: '', provider: 'custom', baseUrl: '', modelId: '', apiKey: '', protocol: 'openai' };
 
-export default function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** 模型弹框状态：新增（无 id）或编辑（带 id）。表单复用同一份，切换时重置。 */
+type ModelDialog = { mode: 'add' } | { mode: 'edit'; id: number; name: string };
+
+export default function SettingsModal({
+  open,
+  onClose,
+  version,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** 后端真实版本（来自 /health）；没传时组件自己拉一次，避免写死版本号与后端脱节 */
+  version?: string;
+}) {
   const [sec, setSec] = useState('models');
   const [models, setModels] = useState<ModelConfig[]>([]);
   const [effective, setEffective] = useState<EffectiveModelConfig | null>(null);
@@ -60,7 +72,10 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
   const [testing, setTesting] = useState<number | null>(null);
   const [testResults, setTestResults] = useState<Record<number, ModelTestResult>>({});
   const [msg, setMsg] = useState('');
+  const [dlgMsg, setDlgMsg] = useState('');
   const [cfg, setCfg] = useState<Record<string, string | number | boolean>>({});
+  const [ver, setVer] = useState(version ?? '');
+  const [dialog, setDialog] = useState<ModelDialog | null>(null);
 
   const load = useCallback(() => {
     api
@@ -79,7 +94,14 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
         setCfg(m);
       })
       .catch((e) => setMsg(String((e as Error).message)));
-  }, []);
+    // 版本号只有一个事实来源：后端 /health（package.json 的 version）。写死在前端必然对不上。
+    if (!version) {
+      api
+        .health()
+        .then((h) => setVer(String((h as { version?: string }).version ?? '')))
+        .catch(() => setVer(''));
+    }
+  }, [version]);
 
   useEffect(() => {
     if (open) {
@@ -87,6 +109,10 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
       setMsg('');
     }
   }, [open, load]);
+
+  useEffect(() => {
+    if (version) setVer(version);
+  }, [version]);
 
   const sections: Array<{ key: string; icon: IconName; label: string }> = [
     { key: 'general', icon: 'sliders', label: '通用' },
@@ -105,22 +131,57 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
     about: '关于',
   };
 
+  /** 打开弹框：新增（空表单）或编辑（回填既有配置，密钥回填的是掩码，后端识别为"不改动"）。 */
+  const openDialog = (m?: ModelConfig) => {
+    if (m) {
+      setForm({
+        name: m.name,
+        provider: m.provider,
+        baseUrl: m.baseUrl,
+        modelId: m.modelId,
+        apiKey: m.apiKey ?? '',
+        protocol: m.protocol ?? 'openai',
+      });
+      setDialog({ mode: 'edit', id: m.id, name: m.name });
+    } else {
+      setForm(EMPTY);
+      setDialog({ mode: 'add' });
+    }
+    setMsg('');
+    setDlgMsg('');
+  };
+
+  const closeDialog = () => {
+    setDialog(null);
+    setForm(EMPTY);
+    setDlgMsg('');
+  };
+
   const submitModel = async () => {
     if (!form.name || !form.baseUrl || !form.modelId) {
-      setMsg('名称 / Base URL / 模型 ID 必填');
+      setDlgMsg('名称 / Base URL / 模型 ID 必填');
       return;
     }
     try {
-      await api.addModel({
-        ...form,
-        provider: form.provider as ModelConfig['provider'],
-        protocol: form.protocol as ModelConfig['protocol'],
-      });
-      setForm(EMPTY);
-      setMsg('模型已添加');
+      if (dialog?.mode === 'edit') {
+        await api.updateModel(dialog.id, {
+          ...form,
+          provider: form.provider as ModelConfig['provider'],
+          protocol: form.protocol as ModelConfig['protocol'],
+        });
+        setMsg(`模型「${form.name}」已更新`);
+      } else {
+        await api.addModel({
+          ...form,
+          provider: form.provider as ModelConfig['provider'],
+          protocol: form.protocol as ModelConfig['protocol'],
+        });
+        setMsg('模型已添加');
+      }
+      closeDialog();
       load();
     } catch (e) {
-      setMsg((e as Error).message);
+      setDlgMsg((e as Error).message);
     }
   };
 
@@ -196,7 +257,7 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
               </button>
             ))}
           </div>{' '}
-          <div className="s-navFoot">AutoTest 平台 · v0.1.0</div>{' '}
+          <div className="s-navFoot">AutoTest 平台 · v{ver || '—'}</div>{' '}
         </nav>{' '}
         <div className="s-content">
           {' '}
@@ -256,6 +317,10 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                             {' '}
                             {testing === m.id ? '⏳ 测试中…' : '测试连通性'}
                           </button>{' '}
+                          {/* 编辑：任何条目都能改（默认模型也能改，只是不能删） */}
+                          <button className="s-btn link" onClick={() => openDialog(m)}>
+                            编辑
+                          </button>{' '}
                           {!m.isDefault && (
                             <button className="s-btn link" onClick={() => setDefault(m)}>
                               设为默认
@@ -285,108 +350,11 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                     </div>
                   ))}
                 </div>{' '}
-                <div className="s-editor" style={{ marginTop: 12 }}>
-                  {' '}
-                  <div className="s-title" style={{ fontSize: 14 }}>
+                {/* 新增/编辑模型统一走弹框：表单有 5 个字段，铺在列表下面会把整页撑得很长 */}
+                <div style={{ marginTop: 12 }}>
+                  <button className="s-btn primary" onClick={() => openDialog()}>
                     ＋ 添加自定义模型
-                  </div>{' '}
-                  <div className="s-field">
-                    {' '}
-                    <div className="fl">
-                      <div className="ft">名称</div>
-                    </div>{' '}
-                    <input
-                      className="input"
-                      style={{ width: 220 }}
-                      placeholder="如 本地 GLM"
-                      value={form.name}
-                      onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    />{' '}
-                  </div>{' '}
-                  <div className="s-field">
-                    {' '}
-                    <div className="fl">
-                      <div className="ft">服务商</div>
-                    </div>{' '}
-                    <select
-                      className="select"
-                      style={{ width: 220 }}
-                      value={form.provider}
-                      onChange={(e) => setForm({ ...form, provider: e.target.value })}
-                    >
-                      {' '}
-                      {PROVIDERS.map((p) => (
-                        <option key={p.v} value={p.v}>
-                          {p.l}
-                        </option>
-                      ))}
-                    </select>{' '}
-                  </div>{' '}
-                  <div className="s-field">
-                    {' '}
-                    <div className="fl">
-                      <div className="ft">API Base URL</div>
-                    </div>{' '}
-                    <input
-                      className="input mono"
-                      style={{ flex: 1 }}
-                      placeholder="https://api.deepseek.com/v1"
-                      value={form.baseUrl}
-                      onChange={(e) => setForm({ ...form, baseUrl: e.target.value })}
-                    />{' '}
-                  </div>{' '}
-                  <div className="s-field">
-                    {' '}
-                    <div className="fl">
-                      <div className="ft">模型 ID</div>
-                    </div>{' '}
-                    <input
-                      className="input mono"
-                      style={{ flex: 1 }}
-                      placeholder="deepseek-chat / glm-4-flash"
-                      value={form.modelId}
-                      onChange={(e) => setForm({ ...form, modelId: e.target.value })}
-                    />{' '}
-                  </div>{' '}
-                  <div className="s-field">
-                    {' '}
-                    <div className="fl">
-                      <div className="ft">调用协议</div>
-                    </div>{' '}
-                    <select
-                      className="select"
-                      style={{ width: 260 }}
-                      value={form.protocol}
-                      onChange={(e) => setForm({ ...form, protocol: e.target.value })}
-                    >
-                      {' '}
-                      {PROTOCOLS.map((p) => (
-                        <option key={p.v} value={p.v}>
-                          {p.l}
-                        </option>
-                      ))}
-                    </select>{' '}
-                  </div>{' '}
-                  <div className="s-field">
-                    {' '}
-                    <div className="fl">
-                      <div className="ft">API Key</div>
-                    </div>{' '}
-                    <input
-                      className="input mono"
-                      style={{ flex: 1 }}
-                      type="password"
-                      placeholder="sk-…（留空则未配置）"
-                      value={form.apiKey}
-                      onChange={(e) => setForm({ ...form, apiKey: e.target.value })}
-                    />{' '}
-                  </div>{' '}
-                  <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-                    {' '}
-                    <button className="s-btn primary" onClick={submitModel}>
-                      保存模型
-                    </button>{' '}
-                  </div>{' '}
+                  </button>
                 </div>{' '}
               </div>
             )}
@@ -461,7 +429,8 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                     {' '}
                     <div className="s-rowHead">
                       {' '}
-                      <span className="s-rowName">AutoTest 平台</span> <span className="s-rowTag">v0.1.0</span>{' '}
+                      <span className="s-rowName">AutoTest 平台</span>{' '}
+                      <span className="s-rowTag">v{ver || '—'}</span>{' '}
                     </div>{' '}
                     <p className="s-rowDesc">
                       {' '}
@@ -476,6 +445,135 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
           </div>{' '}
         </div>{' '}
       </div>{' '}
+      {/* 模型新增/编辑弹框（放在设置面板之上，z-index 更高）*/}
+      {dialog && (
+        <div className="s-overlay s-overlay-nested" style={{ display: 'flex' }}>
+          {' '}
+          <div className="s-mask" onClick={closeDialog} />{' '}
+          <div className="s-panel s-panel-sm">
+            {' '}
+            <div className="s-content">
+              {' '}
+              <div className="s-header">
+                {' '}
+                <div className="t">
+                  {dialog.mode === 'add' ? '添加自定义模型' : `编辑模型 · ${dialog.name}`}
+                </div>{' '}
+                <button className="x" onClick={closeDialog}>
+                  ✕
+                </button>{' '}
+              </div>{' '}
+              <div className="s-options">
+                {' '}
+                {dlgMsg && <p className="s-notice" style={{ color: 'var(--red)' }}>{dlgMsg}</p>}
+                <div className="s-field">
+                  {' '}
+                  <div className="fl">
+                    <div className="ft">名称</div>
+                  </div>{' '}
+                  <input
+                    className="input"
+                    style={{ width: 220 }}
+                    placeholder="如 本地 GLM"
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  />{' '}
+                </div>{' '}
+                <div className="s-field">
+                  {' '}
+                  <div className="fl">
+                    <div className="ft">服务商</div>
+                  </div>{' '}
+                  <select
+                    className="select"
+                    style={{ width: 220 }}
+                    value={form.provider}
+                    onChange={(e) => setForm({ ...form, provider: e.target.value })}
+                  >
+                    {' '}
+                    {PROVIDERS.map((p) => (
+                      <option key={p.v} value={p.v}>
+                        {p.l}
+                      </option>
+                    ))}
+                  </select>{' '}
+                </div>{' '}
+                <div className="s-field">
+                  {' '}
+                  <div className="fl">
+                    <div className="ft">API Base URL</div>
+                  </div>{' '}
+                  <input
+                    className="input mono"
+                    style={{ flex: 1 }}
+                    placeholder="https://api.deepseek.com/v1"
+                    value={form.baseUrl}
+                    onChange={(e) => setForm({ ...form, baseUrl: e.target.value })}
+                  />{' '}
+                </div>{' '}
+                <div className="s-field">
+                  {' '}
+                  <div className="fl">
+                    <div className="ft">模型 ID</div>
+                  </div>{' '}
+                  <input
+                    className="input mono"
+                    style={{ flex: 1 }}
+                    placeholder="deepseek-chat / deepseek-flash / glm-4-flash"
+                    value={form.modelId}
+                    onChange={(e) => setForm({ ...form, modelId: e.target.value })}
+                  />{' '}
+                </div>{' '}
+                <div className="s-field">
+                  {' '}
+                  <div className="fl">
+                    <div className="ft">调用协议</div>
+                  </div>{' '}
+                  <select
+                    className="select"
+                    style={{ width: 260 }}
+                    value={form.protocol}
+                    onChange={(e) => setForm({ ...form, protocol: e.target.value })}
+                  >
+                    {' '}
+                    {PROTOCOLS.map((p) => (
+                      <option key={p.v} value={p.v}>
+                        {p.l}
+                      </option>
+                    ))}
+                  </select>{' '}
+                </div>{' '}
+                <div className="s-field">
+                  {' '}
+                  <div className="fl">
+                    <div className="ft">API Key</div>
+                    <div className="fd">
+                      {dialog.mode === 'edit' ? '留空或保持掩码不变；输入新值则覆盖' : '留空则未配置'}
+                    </div>
+                  </div>{' '}
+                  <input
+                    className="input mono"
+                    style={{ flex: 1 }}
+                    type="password"
+                    placeholder="sk-…"
+                    value={form.apiKey}
+                    onChange={(e) => setForm({ ...form, apiKey: e.target.value })}
+                  />{' '}
+                </div>{' '}
+                <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 12 }}>
+                  {' '}
+                  <button className="s-btn" onClick={closeDialog}>
+                    取消
+                  </button>{' '}
+                  <button className="s-btn primary" onClick={submitModel}>
+                    {dialog.mode === 'add' ? '保存模型' : '保存修改'}
+                  </button>{' '}
+                </div>{' '}
+              </div>{' '}
+            </div>{' '}
+          </div>{' '}
+        </div>
+      )}{' '}
     </div>
   );
 }

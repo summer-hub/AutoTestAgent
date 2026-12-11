@@ -199,7 +199,7 @@ function paged<T>(p: Promise<Paged<T> | T[]>): Promise<Paged<T>> {
 }
 
 export const api = {
-  health: () => req<{ ok: boolean }>(`${API_BASE}/health`),
+  health: () => req<{ ok: boolean; version?: string }>(`${API_BASE}/health`),
 
   // 认证与 RBAC（P0-1）
   authStatus: () => req<{ enabled: boolean; allowLocalBypass: boolean; role: string | null; via: string | null }>(`${API_BASE}/auth/status`),
