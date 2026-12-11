@@ -65,6 +65,18 @@ async function insertLib(name) {
 }
 
 const taskRow = async (id) => db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
+
+/** 轮询到所有任务进入终态（不赌固定 sleep：机器忙时会偶发 running）。 */
+const TERMINAL = new Set(['done', 'failed', 'cancelled']);
+async function waitTerminal(ids, timeoutMs = 30000) {
+  const started = Date.now();
+  for (;;) {
+    const rows = await Promise.all(ids.map((id) => taskRow(id)));
+    if (rows.every((r) => TERMINAL.has(String(r?.status)))) return { rows, elapsedMs: Date.now() - started };
+    if (Date.now() - started > timeoutMs) return { rows, elapsedMs: Date.now() - started, timeout: true };
+    await sleep(200);
+  }
+}
 const traceOf = async (id) => JSON.parse((await taskRow(id)).trace || '[]');
 const traceAt = async (id, title) => {
   const e = (await traceOf(id)).find((x) => x.title === title);
@@ -88,11 +100,12 @@ console.log('— 同库串行 / 跨库并行 —');
   enqueueTask(a2, libA, llm);
   enqueueTask(b1, libB, llm);
 
-  await sleep(6000); // 同库两个串行（各约 1.5s）+ 余量
-  const [r1, r2, r3] = [await taskRow(a1), await taskRow(a2), await taskRow(b1)];
+  // 等到终态而不是赌固定 sleep：机器忙时 6s 不够会偶发 running（测的是不变量，不是时序）
+  const { rows: terminalRows, elapsedMs } = await waitTerminal([a1, a2, b1]);
+  const [r1, r2, r3] = terminalRows;
   check(r1.status === 'failed' && r2.status === 'failed' && r3.status === 'failed',
     '三个任务都到达终态（failed：假 llm 不返回 JSON）',
-    `${r1.status}/${r2.status}/${r3.status}`);
+    `${r1.status}/${r2.status}/${r3.status} · ${elapsedMs}ms`);
 
   const startA2 = await traceAt(a2, '任务开始');
   const endA1 = await traceAt(a1, '任务失败');

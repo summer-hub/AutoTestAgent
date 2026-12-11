@@ -96,7 +96,7 @@ import {
   canConfirm, loadEntriesFromDisk, rebuildIndex, renderInjection, retrieve, saveEntry, wikiRoot, sediteFromQueue, type KnowledgeEntry, type KnowledgeStatus,
 } from '../services/knowledge.js';
 import {
-  AGENT_KIND_LABEL, bindingTraceLine, deleteBinding, externalCmdAvailable, JSONRPC, listAllBindings, listResolvedBindings, mcpInitializeResult, mcpTools,
+  AGENT_KIND_LABEL, bindingTraceLine, deleteBinding, externalCmdAvailable, JSONRPC, listAllBindings, listAudit, listResolvedBindings, mcpInitializeResult, mcpTools,
   rpcError, rpcResult, STAGES, upsertBinding, type AgentKind, type JsonRpcRequest,
 } from '../services/agentBinding.js';
 import { detectPython, runHypiumModule, probePythons, describePythonProbe } from '../services/hypiumRunner.js';
@@ -1285,21 +1285,26 @@ function defineRoutes(llm: LlmCall): void {
   /** 全部覆盖记录（原始行，不解析）：Agent 页用它标出「哪些库覆盖了哪些阶段」。 */
   route('GET', '/agent/overrides', async () => ({ bindings: await listAllBindings() }));
 
-  route('POST', '/agent/bindings', async ({ body }) => {
+  /** 变更审计：谁在什么时候把哪个阶段从什么改成了什么（Agent 页的「变更记录」）。 */
+  route('GET', '/agent/audit', async ({ query }) =>
+    ({ entries: await listAudit({ stage: query.get('stage') ?? undefined, limit: Number(query.get('limit') ?? 50) }) }));
+
+  route('POST', '/agent/bindings', async ({ body, auth }) => {
     const b = (body ?? {}) as {
       stage?: string; scope?: 'global' | 'library'; libraryId?: number; kind?: AgentKind;
       promptId?: number; skillPath?: string; model?: string; params?: Record<string, unknown>; externalCmd?: string;
     };
+    const actor = requesterOf(auth);
     const r = await upsertBinding({
       stage: String(b.stage ?? ''), scope: b.scope === 'library' ? 'library' : 'global', libraryId: b.libraryId ?? null,
       kind: (b.kind ?? 'builtin') as AgentKind, promptId: b.promptId ?? null, skillPath: b.skillPath,
-      model: b.model, params: b.params, externalCmd: b.externalCmd,
+      model: b.model, params: b.params, externalCmd: b.externalCmd, actor,
     });
-    console.log(`[autotest] Agent 绑定更新：${bindingTraceLine(r)}`);
+    console.log(`[autotest] Agent 绑定更新（by ${actor}）：${bindingTraceLine(r)}`);
     return r;
-  });
+  }, { role: 'admin' });
 
-  route('DELETE', '/agent/bindings/:id', async ({ params }) => deleteBinding(Number(params.id)));
+  route('DELETE', '/agent/bindings/:id', async ({ params, auth }) => deleteBinding(Number(params.id), requesterOf(auth)), { role: 'admin' });
 
   /** 外部 agent 可用性体检（不做实际调用，只看命令是否在 PATH 里）。 */
   route('GET', '/agent/external-check', async ({ query }) => externalCmdAvailable(query.get('cmd') ?? ''));

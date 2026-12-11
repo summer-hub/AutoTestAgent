@@ -159,6 +159,21 @@ CREATE TABLE IF NOT EXISTS agent_bindings (
   UNIQUE KEY uk_agent_binding (stage, scope, library_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Agent 绑定变更审计（谁在什么时候把哪个阶段从什么改成了什么）
+CREATE TABLE IF NOT EXISTS agent_binding_audit (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  stage VARCHAR(48) NOT NULL,
+  scope VARCHAR(48) NOT NULL DEFAULT 'global',
+  library_id BIGINT UNSIGNED NULL,
+  action VARCHAR(16) NOT NULL,
+  actor VARCHAR(128) NOT NULL DEFAULT '',
+  before_json MEDIUMTEXT NOT NULL,
+  after_json MEDIUMTEXT NOT NULL,
+  created_at VARCHAR(32) NOT NULL,
+  KEY idx_agent_audit_stage (stage, id),
+  KEY idx_agent_audit_time (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- 用例主表（生产可拆 cases_0..cases_15，library_id % 16 路由）
 CREATE TABLE IF NOT EXISTS cases (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

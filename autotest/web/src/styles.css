@@ -1360,3 +1360,38 @@ html[data-wallpaper="on"] .sidebar {
 .ag-prompt-link { font-size: 10.5px; }
 .ag-restore { font-size: 10px; }
 .ag-prompt-link:hover, .ag-restore:hover { opacity: .7; }
+
+/* ---- 变更记录（审计）---- */
+.ag-change {
+  display: flex; align-items: center; gap: 6px;
+  margin: 0 0 8px;
+  font-family: var(--mono); font-size: 10px; line-height: 1.6;
+  color: var(--tk-ink-3);
+  max-width: 92ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ag-audit { margin-top: 18px; border: 1px solid var(--tk-hairline); border-radius: 10px; background: var(--tk-bg-raised); }
+.ag-audit-head {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 11px 14px; border: none; background: transparent;
+  color: var(--tk-ink-2); font: inherit; font-size: 12px; cursor: pointer; text-align: left;
+}
+.ag-audit-head:hover { color: var(--tk-ink); }
+.ag-audit-hint { font-size: 10.5px; color: var(--tk-ink-3); }
+.ag-audit-toggle { margin-left: auto; font-size: 10.5px; color: var(--tk-ink-3); }
+.ag-audit-list { list-style: none; margin: 0; padding: 0 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+.ag-audit-item {
+  display: grid; grid-template-columns: 48px 150px minmax(0, 1fr) 150px 150px;
+  align-items: baseline; gap: 10px;
+  padding: 7px 0; border-top: 1px solid var(--tk-hairline);
+  font-size: 11px; color: var(--tk-ink-2);
+}
+.ag-audit-action {
+  font-family: var(--mono); font-size: 9.5px; padding: 1px 7px; border-radius: 999px;
+  border: 1px solid var(--tk-hairline-strong); text-align: center;
+}
+.ag-audit-action.create { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+.ag-audit-action.delete { border-color: color-mix(in srgb, var(--red) 45%, transparent); color: var(--red); }
+.ag-audit-stage { font-family: var(--mono); font-size: 10px; color: var(--tk-ink-3); }
+.ag-audit-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-audit-by { font-family: var(--mono); font-size: 10px; color: var(--tk-ink-3); }
+.ag-audit-time { font-size: 10px; color: var(--tk-ink-3); text-align: right; }

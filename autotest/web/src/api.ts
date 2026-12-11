@@ -569,6 +569,8 @@ export const api = {
       promptId: number | null; skillPath: string; model: string; params: Record<string, unknown>; externalCmd: string;
       def: { stage: string; label: string; builtinRole: string; input: string; output: string; knowledgeKinds: string[]; knowledgeBudget: number };
       raw: Record<string, unknown> | null;
+      /** 最近一次变更（谁、什么时候、从什么改成什么） */
+      lastChange: { actor: string; action: string; at: string; summary: string } | null;
     }>;
   }>(`${API_BASE}/agent/bindings${libraryId ? `?libraryId=${libraryId}` : ''}`),
   upsertAgentBinding: (b: {
@@ -584,6 +586,21 @@ export const api = {
       params: Record<string, unknown>; externalCmd: string; enabled: boolean; updatedAt: string;
     }>;
   }>(`${API_BASE}/agent/overrides`),
+  /** 绑定变更审计：谁在什么时候把哪个阶段从什么改成了什么。 */
+  agentAudit: (opts: { stage?: string; limit?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (opts.stage) qs.set('stage', opts.stage);
+    if (opts.limit) qs.set('limit', String(opts.limit));
+    return req<{
+      entries: Array<{
+        id: number; stage: string; scope: 'global' | 'library'; libraryId: number | null;
+        action: 'create' | 'update' | 'delete' | string; actor: string;
+        before: { kind: string; promptId: number | null; skillPath: string; model: string; externalCmd: string; params: Record<string, unknown>; enabled: boolean } | null;
+        after: { kind: string; promptId: number | null; skillPath: string; model: string; externalCmd: string; params: Record<string, unknown>; enabled: boolean } | null;
+        createdAt: string;
+      }>;
+    }>(`${API_BASE}/agent/audit?${qs}`);
+  },
   externalCmdCheck: (cmd: string) => req<{ available: boolean; reason: string }>(`${API_BASE}/agent/external-check?cmd=${encodeURIComponent(cmd)}`),
 
   // 用例

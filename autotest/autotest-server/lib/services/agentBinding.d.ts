@@ -31,7 +31,45 @@ export interface ResolvedBinding {
     model: string;
     params: Record<string, unknown>;
     externalCmd: string;
+    /** 最近一次变更（谁、什么时候、从什么改成什么）。没变更过则为 null。 */
+    lastChange: {
+        actor: string;
+        action: string;
+        at: string;
+        summary: string;
+    } | null;
 }
+/** 一条审计记录。 */
+export interface BindingAuditRow {
+    id: number;
+    stage: string;
+    scope: 'global' | 'library';
+    libraryId: number | null;
+    action: string;
+    actor: string;
+    before: BindingSnapshot | null;
+    after: BindingSnapshot | null;
+    createdAt: string;
+}
+/** 绑定的可比较快照（审计里存的就是这个：既够人读，也够算 diff）。 */
+export interface BindingSnapshot {
+    kind: string;
+    promptId: number | null;
+    skillPath: string;
+    model: string;
+    externalCmd: string;
+    params: Record<string, unknown>;
+    enabled: boolean;
+}
+/** 两个快照之间的差异（人读一句话，写进审计与任务轨迹）。 */
+export declare function diffSnapshots(a: BindingSnapshot | null, b: BindingSnapshot | null): string;
+/** 某阶段最近一条审计（卡片与任务轨迹显示「谁改的」）。 */
+export declare function lastAuditOf(stage: string, libraryId?: number | null): Promise<BindingAuditRow | null>;
+/** 审计列表（Agent 页的「变更记录」）。 */
+export declare function listAudit(opts?: {
+    stage?: string;
+    limit?: number;
+}): Promise<BindingAuditRow[]>;
 /**
  * 解析某个阶段在某库下**实际生效**的绑定。
  *
@@ -79,12 +117,14 @@ export declare function upsertBinding(b: {
     params?: Record<string, unknown>;
     externalCmd?: string;
     enabled?: boolean;
+    /** 变更人（key#1 / via:127.0.0.1 / web）；路由层用 requesterOf(auth) 传入 */
+    actor?: string;
 }): Promise<ResolvedBinding>;
 /** 删除绑定（回到上一级默认）。 */
-export declare function deleteBinding(id: number): Promise<{
+export declare function deleteBinding(id: number, actor?: string): Promise<{
     ok: boolean;
 }>;
-/** 把生效绑定写进任务轨迹（可追溯：这条用例是哪个 agent 生成的）。 */
+/** 把生效绑定写进任务轨迹（可追溯：这条用例是哪个 agent 生成的、绑定是谁什么时候改的）。 */
 export declare function bindingTraceLine(b: ResolvedBinding): string;
 /** 外部 agent 的可用性探测（不实际调用，只看命令是否存在）。 */
 export declare function externalCmdAvailable(cmd: string): {

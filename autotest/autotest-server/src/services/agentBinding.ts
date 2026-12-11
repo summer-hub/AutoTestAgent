@@ -67,6 +67,136 @@ export interface ResolvedBinding {
   model: string;
   params: Record<string, unknown>;
   externalCmd: string;
+  /** 最近一次变更（谁、什么时候、从什么改成什么）。没变更过则为 null。 */
+  lastChange: { actor: string; action: string; at: string; summary: string } | null;
+}
+
+/** 一条审计记录。 */
+export interface BindingAuditRow {
+  id: number;
+  stage: string;
+  scope: 'global' | 'library';
+  libraryId: number | null;
+  action: string;
+  actor: string;
+  before: BindingSnapshot | null;
+  after: BindingSnapshot | null;
+  createdAt: string;
+}
+
+/** 绑定的可比较快照（审计里存的就是这个：既够人读，也够算 diff）。 */
+export interface BindingSnapshot {
+  kind: string;
+  promptId: number | null;
+  skillPath: string;
+  model: string;
+  externalCmd: string;
+  params: Record<string, unknown>;
+  enabled: boolean;
+}
+
+function snapshotOf(row: Record<string, unknown> | null | undefined): BindingSnapshot | null {
+  if (!row) return null;
+  return {
+    kind: String(row.kind ?? 'builtin'),
+    promptId: row.prompt_id === null || row.prompt_id === undefined ? null : Number(row.prompt_id),
+    skillPath: String(row.skill_path ?? ''),
+    model: String(row.model ?? ''),
+    externalCmd: String(row.external_cmd ?? ''),
+    params: (() => { try { return JSON.parse(String(row.params_json || '{}')) as Record<string, unknown>; } catch { return {}; } })(),
+    enabled: Number(row.enabled ?? 1) === 1,
+  };
+}
+
+function parseSnapshot(raw: unknown): BindingSnapshot | null {
+  try {
+    const v = JSON.parse(String(raw ?? 'null'));
+    return v && typeof v === 'object' ? (v as BindingSnapshot) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 两个快照之间的差异（人读一句话，写进审计与任务轨迹）。 */
+export function diffSnapshots(a: BindingSnapshot | null, b: BindingSnapshot | null): string {
+  if (!a) return '新建绑定';
+  if (!b) return '删除绑定';
+  const parts: string[] = [];
+  if (a.kind !== b.kind) parts.push(`实现 ${a.kind} → ${b.kind}`);
+  if (a.promptId !== b.promptId) parts.push(`prompt ${a.promptId ?? '无'} → ${b.promptId ?? '无'}`);
+  if (a.skillPath !== b.skillPath) parts.push(`skill ${a.skillPath || '无'} → ${b.skillPath || '无'}`);
+  if (a.model !== b.model) parts.push(`model ${a.model || '默认'} → ${b.model || '默认'}`);
+  if (a.externalCmd !== b.externalCmd) parts.push(`cmd ${a.externalCmd || '无'} → ${b.externalCmd || '无'}`);
+  if (a.enabled !== b.enabled) parts.push(b.enabled ? '启用' : '停用');
+  const pa = JSON.stringify(a.params ?? {});
+  const pb = JSON.stringify(b.params ?? {});
+  if (pa !== pb) parts.push(`params ${pa} → ${pb}`);
+  return parts.length > 0 ? parts.join('；') : '无实质变更';
+}
+
+/**
+ * 写一条审计。
+ *
+ * 为什么不放 DB 触发器：需要 actor（谁改的），触发器拿不到请求身份；
+ * 而"改了哪些字段"用业务层快照 diff 更准确，也跨 SQLite/MySQL 一致。
+ */
+async function writeAudit(args: {
+  stage: string;
+  scope: 'global' | 'library';
+  libraryId: number | null;
+  action: 'create' | 'update' | 'delete';
+  actor: string;
+  before: BindingSnapshot | null;
+  after: BindingSnapshot | null;
+}): Promise<void> {
+  try {
+    await getDb()
+      .prepare(`INSERT INTO agent_binding_audit (stage, scope, library_id, action, actor, before_json, after_json, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(
+        args.stage, args.scope, args.libraryId, args.action, args.actor,
+        JSON.stringify(args.before ?? null), JSON.stringify(args.after ?? null), now(),
+      );
+  } catch (e) {
+    // 审计写失败不能阻断绑定本身（配置变更比留痕重要），但要吵一声
+    console.warn('[autotest] Agent 绑定审计写入失败：', (e as Error).message);
+  }
+}
+
+/** 某阶段最近一条审计（卡片与任务轨迹显示「谁改的」）。 */
+export async function lastAuditOf(stage: string, libraryId?: number | null): Promise<BindingAuditRow | null> {
+  const rows = await getDb()
+    .prepare(`SELECT * FROM agent_binding_audit WHERE stage = ?
+      AND ((scope = 'library' AND library_id = ?) OR scope = 'global' OR library_id IS NULL)
+      ORDER BY id DESC LIMIT 1`)
+    .all<Record<string, unknown>>(stage, libraryId ?? null);
+  const r = rows[0];
+  return r ? mapAudit(r) : null;
+}
+
+/** 审计列表（Agent 页的「变更记录」）。 */
+export async function listAudit(opts: { stage?: string; limit?: number } = {}): Promise<BindingAuditRow[]> {
+  const limit = Math.min(200, Math.max(1, Number(opts.limit ?? 50)));
+  const db = getDb();
+  const rows = opts.stage
+    ? await db.prepare('SELECT * FROM agent_binding_audit WHERE stage = ? ORDER BY id DESC LIMIT ?')
+      .all<Record<string, unknown>>(opts.stage, limit)
+    : await db.prepare('SELECT * FROM agent_binding_audit ORDER BY id DESC LIMIT ?').all<Record<string, unknown>>(limit);
+  return rows.map(mapAudit);
+}
+
+function mapAudit(r: Record<string, unknown>): BindingAuditRow {
+  return {
+    id: Number(r.id),
+    stage: String(r.stage),
+    scope: String(r.scope) === 'library' ? 'library' : 'global',
+    libraryId: r.library_id === null || r.library_id === undefined ? null : Number(r.library_id),
+    action: String(r.action ?? ''),
+    actor: String(r.actor ?? ''),
+    before: parseSnapshot(r.before_json),
+    after: parseSnapshot(r.after_json),
+    createdAt: String(r.created_at ?? ''),
+  };
 }
 
 /**
@@ -83,6 +213,7 @@ export async function resolveBinding(stage: string, libraryId?: number | null): 
     .all<Record<string, unknown>>(stage, libraryId ?? null);
   const hit = rows[0];
   if (hit) {
+    const last = await lastAuditOf(stage, libraryId ?? null);
     return {
       stage,
       kind: String(hit.kind ?? 'prompt') as AgentKind,
@@ -94,12 +225,16 @@ export async function resolveBinding(stage: string, libraryId?: number | null): 
       model: String(hit.model ?? ''),
       params: (() => { try { return JSON.parse(String(hit.params_json || '{}')) as Record<string, unknown>; } catch { return {}; } })(),
       externalCmd: String(hit.external_cmd ?? ''),
+      lastChange: last
+        ? { actor: last.actor, action: last.action, at: last.createdAt, summary: diffSnapshots(last.before, last.after) }
+        : null,
     };
   }
   return {
     stage, kind: 'builtin', source: `内置默认（${def?.builtinRole ?? stage}）`,
     scope: 'default', libraryId: null, promptId: null, skillPath: '',
     model: String(getSetting('agent.defaultModel', '') || ''), params: {}, externalCmd: '',
+    lastChange: null,
   };
 }
 
@@ -166,6 +301,8 @@ export async function upsertBinding(b: {
   stage: string; scope: 'global' | 'library'; libraryId?: number | null; kind: AgentKind;
   promptId?: number | null; skillPath?: string; model?: string; params?: Record<string, unknown>;
   externalCmd?: string; enabled?: boolean;
+  /** 变更人（key#1 / via:127.0.0.1 / web）；路由层用 requesterOf(auth) 传入 */
+  actor?: string;
 }): Promise<ResolvedBinding> {
   if (!stageDef(b.stage)) throw Object.assign(new Error(`未知阶段：${b.stage}（可用阶段见 /agent/stages）`), { statusCode: 400 });
   if (b.scope === 'library' && !b.libraryId) throw Object.assign(new Error('按库绑定必须指定 libraryId'), { statusCode: 400 });
@@ -175,29 +312,55 @@ export async function upsertBinding(b: {
 
   const db = getDb();
   const t = now();
-  const existing = await db.prepare('SELECT id FROM agent_bindings WHERE stage = ? AND scope = ? AND library_id IS ?')
-    .get<{ id: number }>(b.stage, b.scope, b.scope === 'library' ? b.libraryId ?? null : null);
+  const existing = await db.prepare('SELECT * FROM agent_bindings WHERE stage = ? AND scope = ? AND library_id IS ?')
+    .get<Record<string, unknown>>(b.stage, b.scope, b.scope === 'library' ? b.libraryId ?? null : null);
   const params = JSON.stringify(b.params ?? {});
   const enabled = b.enabled === false ? 0 : 1;
   if (existing) {
     await db.prepare(`UPDATE agent_bindings SET prompt_id = ?, skill_path = ?, model = ?, params_json = ?, kind = ?, external_cmd = ?, enabled = ?, updated_at = ? WHERE id = ?`)
-      .run(b.promptId ?? null, String(b.skillPath ?? ''), String(b.model ?? ''), params, b.kind, String(b.externalCmd ?? ''), enabled, t, existing.id);
+      .run(b.promptId ?? null, String(b.skillPath ?? ''), String(b.model ?? ''), params, b.kind, String(b.externalCmd ?? ''), enabled, t, Number(existing.id));
   } else {
     await db.prepare(`INSERT INTO agent_bindings (stage, scope, library_id, prompt_id, skill_path, model, params_json, kind, external_cmd, enabled, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(b.stage, b.scope, b.scope === 'library' ? b.libraryId ?? null : null, b.promptId ?? null,
         String(b.skillPath ?? ''), String(b.model ?? ''), params, b.kind, String(b.externalCmd ?? ''), enabled, t, t);
   }
+  // 审计：记录"谁、从什么、改成什么"。放在写库之后，快照直接取最终态，避免参数归一化造成 diff 噪音。
+  const afterRow = await db.prepare('SELECT * FROM agent_bindings WHERE stage = ? AND scope = ? AND library_id IS ?')
+    .get<Record<string, unknown>>(b.stage, b.scope, b.scope === 'library' ? b.libraryId ?? null : null);
+  await writeAudit({
+    stage: b.stage,
+    scope: b.scope,
+    libraryId: b.scope === 'library' ? b.libraryId ?? null : null,
+    action: existing ? 'update' : 'create',
+    actor: String(b.actor ?? 'web'),
+    before: existing ? snapshotOf(existing) : null,
+    after: snapshotOf(afterRow),
+  });
   return resolveBinding(b.stage, b.libraryId ?? null);
 }
 
 /** 删除绑定（回到上一级默认）。 */
-export async function deleteBinding(id: number): Promise<{ ok: boolean }> {
-  const r = await getDb().prepare('DELETE FROM agent_bindings WHERE id = ?').run(id);
-  return { ok: (r.changes ?? 0) > 0 };
+export async function deleteBinding(id: number, actor = 'web'): Promise<{ ok: boolean }> {
+  const db = getDb();
+  const before = await db.prepare('SELECT * FROM agent_bindings WHERE id = ?').get<Record<string, unknown>>(id);
+  const r = await db.prepare('DELETE FROM agent_bindings WHERE id = ?').run(id);
+  const ok = (r.changes ?? 0) > 0;
+  if (ok && before) {
+    await writeAudit({
+      stage: String(before.stage),
+      scope: String(before.scope) === 'library' ? 'library' : 'global',
+      libraryId: before.library_id === null || before.library_id === undefined ? null : Number(before.library_id),
+      action: 'delete',
+      actor,
+      before: snapshotOf(before),
+      after: null,
+    });
+  }
+  return { ok };
 }
 
-/** 把生效绑定写进任务轨迹（可追溯：这条用例是哪个 agent 生成的）。 */
+/** 把生效绑定写进任务轨迹（可追溯：这条用例是哪个 agent 生成的、绑定是谁什么时候改的）。 */
 export function bindingTraceLine(b: ResolvedBinding): string {
   const parts = [`阶段 ${b.stage}`, `来源 ${b.source}`, `实现 ${AGENT_KIND_LABEL[b.kind]}`];
   if (b.promptId) parts.push(`prompt #${b.promptId}`);
@@ -206,6 +369,10 @@ export function bindingTraceLine(b: ResolvedBinding): string {
   if (b.externalCmd) parts.push(`cmd ${b.externalCmd}`);
   const keys = Object.keys(b.params);
   if (keys.length > 0) parts.push(`params ${JSON.stringify(b.params)}`);
+  // 谁在什么时候把这条绑定改成现在这样：出问题时这是第一手线索
+  if (b.lastChange) {
+    parts.push(`最近变更 ${b.lastChange.actor} @ ${b.lastChange.at}（${b.lastChange.summary}）`);
+  }
   return parts.join(' · ');
 }
 

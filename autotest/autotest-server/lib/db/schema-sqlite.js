@@ -152,6 +152,25 @@ CREATE TABLE IF NOT EXISTS agent_bindings (
   UNIQUE (stage, scope, library_id)
 );
 
+-- Agent 绑定变更审计（谁在什么时候把哪个阶段从什么改成了什么）。
+-- 为什么必须留痕：绑定直接决定用例质量，任务轨迹里只记"当前生效是什么"不够，
+-- 出了问题要能回答"是谁改的、原来是什么、什么时候改的"。
+CREATE TABLE IF NOT EXISTS agent_binding_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  stage TEXT NOT NULL,
+  scope TEXT NOT NULL DEFAULT 'global',
+  library_id INTEGER NULL,
+  action TEXT NOT NULL,
+  actor TEXT NOT NULL DEFAULT '',
+  -- 两个快照列刻意不给 DEFAULT：MySQL 侧 MEDIUMTEXT 不能带默认值，
+  -- 给了就形成「双栈漂移」（verify:schema 会拦），而插入时本来就显式写值。
+  before_json TEXT NOT NULL,
+  after_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_agent_audit_stage ON agent_binding_audit(stage, id);
+CREATE INDEX IF NOT EXISTS idx_agent_audit_time ON agent_binding_audit(created_at);
+
 CREATE TABLE IF NOT EXISTS cases (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   library_id INTEGER NOT NULL,

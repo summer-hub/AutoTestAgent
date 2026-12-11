@@ -21,6 +21,33 @@ interface Binding {
   promptId: number | null; skillPath: string; model: string; params: Record<string, unknown>; externalCmd: string;
   def: { stage: string; label: string; builtinRole: string; input: string; output: string; knowledgeKinds: string[]; knowledgeBudget: number };
   raw: Record<string, unknown> | null;
+  /** 最近一次变更（谁、什么时候、从什么改成什么）；内置默认且没被改过时为 null */
+  lastChange: { actor: string; action: string; at: string; summary: string } | null;
+}
+
+interface Snapshot {
+  kind: string; promptId: number | null; skillPath: string; model: string;
+  externalCmd: string; params: Record<string, unknown>; enabled: boolean;
+}
+
+interface AuditEntry {
+  id: number; stage: string; scope: 'global' | 'library'; libraryId: number | null;
+  action: string; actor: string; before: Snapshot | null; after: Snapshot | null; createdAt: string;
+}
+
+/** 两个快照的差异，人读一句话（与后端 diffSnapshots 同规则，前端只用于展示）。 */
+function diffLabel(a: Snapshot | null, b: Snapshot | null): string {
+  if (!a) return '新建绑定';
+  if (!b) return '删除绑定';
+  const parts: string[] = [];
+  if (a.kind !== b.kind) parts.push(`实现 ${a.kind} → ${b.kind}`);
+  if (a.promptId !== b.promptId) parts.push(`prompt ${a.promptId ?? '无'} → ${b.promptId ?? '无'}`);
+  if (a.skillPath !== b.skillPath) parts.push(`skill ${a.skillPath || '无'} → ${b.skillPath || '无'}`);
+  if (a.model !== b.model) parts.push(`model ${a.model || '默认'} → ${b.model || '默认'}`);
+  if (a.externalCmd !== b.externalCmd) parts.push(`cmd ${a.externalCmd || '无'} → ${b.externalCmd || '无'}`);
+  if (a.enabled !== b.enabled) parts.push(b.enabled ? '启用' : '停用');
+  if (JSON.stringify(a.params ?? {}) !== JSON.stringify(b.params ?? {})) parts.push('参数变化');
+  return parts.length > 0 ? parts.join('；') : '无实质变更';
 }
 
 interface Override {
@@ -58,6 +85,8 @@ export default function AgentBindingsPage() {
   const [viewLib, setViewLib] = useState<number | null>(null);
   const [bindings, setBindings] = useState<Binding[]>([]);
   const [overrides, setOverrides] = useState<Override[]>([]);
+  const [audit, setAudit] = useState<AuditEntry[]>([]);
+  const [showAudit, setShowAudit] = useState(false);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -75,10 +104,11 @@ export default function AgentBindingsPage() {
   const load = useCallback((libId: number | null) => {
     setLoading(true);
     setError('');
-    Promise.all([api.agentBindings(libId ?? undefined), api.agentOverrides()])
-      .then(([b, o]) => {
+    Promise.all([api.agentBindings(libId ?? undefined), api.agentOverrides(), api.agentAudit({ limit: 30 })])
+      .then(([b, o, a]) => {
         setBindings(b.bindings);
         setOverrides(o.bindings);
+        setAudit(a.entries);
       })
       .catch((e) => setError(String((e as Error).message)))
       .finally(() => setLoading(false));
@@ -311,6 +341,13 @@ export default function AgentBindingsPage() {
                     </button>
                   </p>
                 )}
+                {/* 谁把它改成现在这样：出问题时这是第一手线索 */}
+                {b.lastChange && (
+                  <p className="ag-change" title={b.lastChange.summary}>
+                    <Icon name="activity" size={11} />
+                    最近变更 {b.lastChange.actor} · {b.lastChange.at} · {b.lastChange.summary}
+                  </p>
+                )}
                 <div className="ag-card-meta">
                   <span className={`ag-kind ${b.kind}`}>{KIND_LABEL[b.kind] ?? b.kind}</span>
                   <span className="ag-source">{b.source}</span>
@@ -361,6 +398,38 @@ export default function AgentBindingsPage() {
           })}
         </div>
       )}
+
+      {/* 变更记录：默认收起，需要追"谁改的"时展开 */}
+      <section className="ag-audit">
+        <button className="ag-audit-head" type="button" onClick={() => setShowAudit((v) => !v)} aria-expanded={showAudit}>
+          <Icon name="activity" size={13} />
+          <b>变更记录</b>
+          <span className="ag-count">{audit.length}</span>
+          <span className="ag-audit-hint">谁在什么时候把哪个阶段从什么改成了什么</span>
+          <span className="ag-audit-toggle">{showAudit ? '收起' : '展开'}</span>
+        </button>
+        {showAudit &&
+          (audit.length === 0 ? (
+            <p className="set-hint" style={{ padding: '10px 14px' }}>
+              还没有任何绑定变更。所有阶段都在用内置智能体。
+            </p>
+          ) : (
+            <ul className="ag-audit-list">
+              {audit.map((e) => (
+                <li key={e.id} className="ag-audit-item">
+                  <span className={`ag-audit-action ${e.action}`}>{e.action === 'create' ? '新建' : e.action === 'delete' ? '删除' : '修改'}</span>
+                  <span className="ag-audit-stage">{e.stage}</span>
+                  <span className="ag-audit-what">{diffLabel(e.before, e.after)}</span>
+                  <span className="ag-audit-by">
+                    {e.actor}
+                    {e.scope === 'library' ? ` · 库 #${e.libraryId}` : ' · 全局'}
+                  </span>
+                  <span className="ag-audit-time mono">{e.createdAt}</span>
+                </li>
+              ))}
+            </ul>
+          ))}
+      </section>
 
       {/* 内置提示词预览（只读）：列表里只放一句摘要，长文本不挤压卡片 */}
       {viewPrompt && (

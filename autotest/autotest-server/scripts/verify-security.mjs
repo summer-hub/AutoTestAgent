@@ -200,6 +200,34 @@ console.log('\n— 知识确认权限 —');
   check(opStatus.status === 403, 'operator 不能改知识生命周期状态', `status=${opStatus.status}`);
 }
 
+// ---------- 6. Agent 绑定：写操作要 admin，且审计记录变更人 ----------
+// 动机：绑定直接决定用例质量。谁把某个阶段从内置换成了自写 prompt，
+// 必须查得到人——否则出了问题只能猜。
+{
+  console.log('— Agent 绑定权限与审计 —');
+  const opPost = await raw('POST', '/agent/bindings', { headers: bearer(opKey), body: { stage: 'case_draft', scope: 'global', kind: 'builtin' } });
+  check(opPost.status === 403, '★ operator 不能改 Agent 绑定（403）', `status=${opPost.status}`);
+
+  const adminPost = await raw('POST', '/agent/bindings', {
+    headers: bearer(adminKey),
+    body: { stage: 'case_draft', scope: 'global', kind: 'builtin' },
+  });
+  check(adminPost.status === 200, 'admin 可以改绑定', `status=${adminPost.status}`);
+  const change = adminPost.json?.lastChange;
+  check(!!change, '★ 写操作返回 lastChange（谁改的）', JSON.stringify(change));
+  check(String(change?.actor ?? '').startsWith('key#'), '★ lastChange.actor 是 key# 身份', String(change?.actor));
+
+  const audit = await raw('GET', '/agent/audit?stage=case_draft', { headers: bearer(adminKey) });
+  check(audit.status === 200, '审计列表可读', `status=${audit.status}`);
+  const entries = Array.isArray(audit.json?.entries) ? audit.json.entries : [];
+  check(entries.length >= 1, '审计里有记录', `n=${entries.length}`);
+  check(String(entries[0]?.actor ?? '').startsWith('key#'), '★ 审计里的 actor 是发起变更的 key',
+    `${entries[0]?.action} by ${entries[0]?.actor}`);
+
+  const opDelete = await raw('DELETE', `/agent/bindings/${entries[0]?.id ?? 1}`, { headers: bearer(opKey) });
+  check(opDelete.status === 403, 'operator 不能删绑定', `status=${opDelete.status}`);
+}
+
 server.close();server.close();
 console.log(`\n${fail === 0 ? '✅' : '❌'} 失败 ${fail} 项`);
 process.exit(fail === 0 ? 0 : 1);
