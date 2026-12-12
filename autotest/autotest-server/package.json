@@ -1,7 +1,7 @@
 {
   "name": "autotest-server",
   "description": "鸿蒙三方库 AutoTest 平台 — 独立服务器（用例库/任务/执行计划/设备/环境画像）+ 桌面端内置服务",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "private": true,
   "type": "module",
   "main": "lib/standalone.js",

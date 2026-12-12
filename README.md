@@ -281,7 +281,7 @@ npm start                  # 默认只监听 127.0.0.1:3280（对外需显式 AU
 ```bash
 cd autotest/desktop
 npm run build              # 构建前端 + staging 服务器（随包 node）+ NSIS 安装包
-# 产物：src-tauri/target/release/bundle/nsis/AutoTest_1.0.0-rc.1_x64-setup.exe
+# 产物：src-tauri/target/release/bundle/nsis/AutoTest_1.0.0-rc.2_x64-setup.exe
 ```
 
 Tauri v2 外壳（~33MB，非 Electron）托管内置独立服务器：随包分发 Node 22 sidecar、数据目录隔离在 `%APPDATA%/com.autotest.platform`、托盘驻留、单实例、硬杀自动清理子进程。开发调试：`cd autotest/desktop && npm run dev`。
@@ -402,7 +402,7 @@ ws://127.0.0.1:3280/api/autotest/ws?token=<key>     # 浏览器 WS 不支持自�
 3. 打 tag 推送：
 
 ```bash
-git tag v1.0.0-rc.1 && git push origin v1.0.0-rc.1   # GitHub Actions 自动构建 Release + 服务端 tarball
+git tag v1.0.0-rc.2 && git push origin v1.0.0-rc.2   # GitHub Actions 自动构建 Release + 服务端 tarball
 ```
 
 发布前 CI 会依次跑：类型检查 → 数据层自检 → API 门禁自检 → 步骤契约自检 → `lib/` 产物一致性 → tag 与版本一致性。
